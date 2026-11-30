@@ -32,6 +32,12 @@ packaging/
 
 **149 test in totale**, tutti verdi.
 
+## Novità 2.5.1: correzione
+
+Nella tabella Issues il pulsante Open photo era tagliato. Ora l'intestazione contiene solo titolo, bandierine e Close;
+il conteggio sta su una riga sottile e tutte le azioni sono pulsanti piccoli nella barra sotto, con **▶ Open photo** per
+primo e nomi più corti (✓ Done, ◐ In progress, ↺ To do, Hide done, 🗑 Delete rows).
+
 ## Novità 2.5.0: righe completate, in corso e Open photo
 
 Nella tabella **Issues** le righe già corrette si possono segnare: selezionale e premi **✓ Done** (o fai doppio
