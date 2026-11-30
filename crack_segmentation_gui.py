@@ -27,7 +27,8 @@ from building_filter import (BUILDING_FILTER_CODE, BUILDING_FILTER_LABELLED, BUI
                              BUILDING_FILTER_ALL)
 from issue_log import (ISSUE_LOG_CODE, ISSUE_LOG_VIEW_CODE, ISSUE_CATEGORIES, OTHER_CATEGORY, ISSUE_FIELDS,
                        DESTINATION_KEYS, HEADINGS as ISSUE_HEADINGS, display_row as issue_display_row,
-                       problem_text, read_issues, delete_issue_rows)
+                       problem_text, read_issues, delete_issue_rows, is_done as issue_is_done,
+                       set_status as set_issue_status)
 from leonardo_link import LEONARDO_CODE, FIELDS as LEONARDO_FIELDS, save_settings as save_leonardo_settings
 from building_groups import GROUP_PHOTOS_CODE, progress_text as group_progress_text
 from review_flags import review_key, REVIEW_CODE, REVIEW_BY_DATE_CODE, REVIEW_FILTER_ONLY, REVIEW_FILTER_OTHERS, REVIEW_FILTER_ALL
@@ -754,12 +755,20 @@ class IssueLogPanel:
     NAVY, TEAL, INK, ZEBRA = "#0f3460", "#1f8a9e", "#1f2937", "#f3f7f9"
     TEXTS = {
         "en": {"title": "Segmentation issues", "close": "\u2715 Close", "delete": "Delete selected rows",
-               "refresh": "\u21BB Refresh", "summary": "{rows} problem(s) on {photos} photo(s)   |   issue log {state}",
+               "done": "\u2713 Mark as done", "todo": "\u21BA Mark as to do", "hide": "Hide done rows",
+               "need": "Select one or more rows first (Ctrl/Shift + click for several).",
+               "marked": "{n} row(s) marked as done.", "unmarked": "{n} row(s) back to do.",
+               "refresh": "\u21BB Refresh",
+               "summary": "{rows} problem(s) on {photos} photo(s), {done} done   |   issue log {state}",
                "on": "on", "off": "off (Issue log button, left sidebar)", "empty": "No problem logged yet: {path}",
                "select": "Select one or more rows first (Ctrl/Shift + click for several).",
                "ask": "Delete {n} row(s) from the issue log?", "deleted": "{n} row(s) deleted."},
         "it": {"title": "Criticità della segmentazione", "close": "\u2715 Chiudi", "delete": "Cancella righe selezionate",
-               "refresh": "\u21BB Aggiorna", "summary": "{rows} problemi su {photos} foto   |   issue log {state}",
+               "done": "\u2713 Segna come fatta", "todo": "\u21BA Segna da fare", "hide": "Nascondi righe fatte",
+               "need": "Seleziona prima una o più righe (Ctrl/Shift + clic per più righe).",
+               "marked": "{n} righe segnate come fatte.", "unmarked": "{n} righe di nuovo da fare.",
+               "refresh": "\u21BB Aggiorna",
+               "summary": "{rows} problemi su {photos} foto, {done} fatti   |   issue log {state}",
                "on": "attivo", "off": "spento (pulsante Issue log, barra sinistra)",
                "empty": "Nessun problema registrato: {path}",
                "select": "Seleziona prima una o più righe (Ctrl/Shift + clic per più righe).",
@@ -782,6 +791,15 @@ class IssueLogPanel:
         self.flags.frame.pack(side="right", padx=6)
         actions = tk.Frame(self.frame, bg="#e8f1f4")
         actions.pack(fill="x")
+        # v2.5.0: rows already fixed are marked done (green, with a tick); double-click toggles one row.
+        self.done_button = tk.Button(actions, text="", command=lambda: self.mark_selected(True), cursor="hand2")
+        self.done_button.pack(side="left", padx=(14, 4), pady=6)
+        self.todo_button = tk.Button(actions, text="", command=lambda: self.mark_selected(False), cursor="hand2")
+        self.todo_button.pack(side="left", padx=4, pady=6)
+        self.hide_done = tk.BooleanVar(master=self.frame, value=False)
+        self.hide_check = tk.Checkbutton(actions, text="", variable=self.hide_done, command=self.refresh,
+                                         bg="#e8f1f4")
+        self.hide_check.pack(side="left", padx=10)
         self.delete_button = tk.Button(actions, text="", command=self.delete_selected, cursor="hand2")
         self.delete_button.pack(side="left", padx=14, pady=6)
         self.refresh_button = tk.Button(actions, text="", command=self.refresh, cursor="hand2")
@@ -796,10 +814,13 @@ class IssueLogPanel:
         style.map("Issues.Treeview", background=[("selected", self.TEAL)], foreground=[("selected", "white")])
         self.tree = ttk.Treeview(body, columns=ISSUE_FIELDS, show="headings", style="Issues.Treeview",
                                  selectmode="extended")
-        widths = {"N": 50, "image": 320, "category": 80, "problem": 520, "mode": 80, "destination": 130}
+        widths = {"N": 50, "image": 300, "category": 75, "problem": 480, "mode": 70, "destination": 130,
+                  "status": 90}
         for col in ISSUE_FIELDS:
             self.tree.column(col, width=widths[col], anchor="w" if col in ("image", "problem") else "center")
         self.tree.tag_configure("odd", background=self.ZEBRA)
+        self.tree.tag_configure("done", background="#dcfce7", foreground="#166534")
+        self.tree.bind("<Double-1>", self._toggle_clicked_row)
         scroll = ttk.Scrollbar(body, orient="vertical", command=self.tree.yview)
         self.tree.configure(yscrollcommand=scroll.set)
         scroll.pack(side="right", fill="y")
@@ -816,6 +837,9 @@ class IssueLogPanel:
         self.title.configure(text=self.t("title"))
         self.close_button.configure(text=self.t("close"))
         self.delete_button.configure(text=self.t("delete"))
+        self.done_button.configure(text=self.t("done"))
+        self.todo_button.configure(text=self.t("todo"))
+        self.hide_check.configure(text=self.t("hide"))
         self.refresh_button.configure(text=self.t("refresh"))
         for col in ISSUE_FIELDS:
             self.tree.heading(col, text=ISSUE_HEADINGS[self.language][col])
@@ -842,15 +866,49 @@ class IssueLogPanel:
         self._number_of = {}
         path = self.app.issue_log_file()
         rows = read_issues(path)
-        for i, r in enumerate(rows):
+        self._done_of = {}
+        hide = bool(self.hide_done.get())
+        shown_rows = [r for r in rows if not (hide and issue_is_done(r))]
+        for i, r in enumerate(shown_rows):
             shown = issue_display_row(r, self.language)
-            item = self.tree.insert("", "end", values=tuple(shown[k] for k in ISSUE_FIELDS),
-                                    tags=("odd",) if i % 2 else ())
+            done = issue_is_done(r)
+            tags = ("done",) if done else (("odd",) if i % 2 else ())
+            item = self.tree.insert("", "end", values=tuple(shown[k] for k in ISSUE_FIELDS), tags=tags)
             self._number_of[item] = r["N"]
+            self._done_of[item] = done
         photos = len({r["image"] for r in rows})
         state = self.t("on") if self.app.issue_log_on() else self.t("off")
-        self.summary.configure(text=self.t("summary", rows=len(rows), photos=photos, state=state))
+        self.summary.configure(text=self.t("summary", rows=len(rows), photos=photos,
+                                           done=sum(issue_is_done(r) for r in rows), state=state))
         self.status.configure(text=path if rows else self.t("empty", path=path))
+
+    def mark_selected(self, done=True):
+        """v2.5.0: the selected rows become done (green, tick) or go back to do."""
+        numbers = [self._number_of[i] for i in self.tree.selection() if i in self._number_of]
+        if not numbers:
+            self.status.configure(text=self.t("need"))
+            return 0
+        changed = set_issue_status(self.app.issue_log_file(), numbers, done)
+        self.refresh()
+        self.status.configure(text=self.t("marked" if done else "unmarked", n=changed))
+        return changed
+
+    def _toggle_clicked_row(self, event=None):
+        """Double-click: the row under the mouse switches between done and to do."""
+        item = None
+        try:
+            item = self.tree.identify_row(event.y) if event is not None else None
+        except (AttributeError, tk.TclError):
+            item = None
+        items = [item] if item else list(self.tree.selection())
+        items = [i for i in items if i in self._number_of]
+        if not items:
+            return 0
+        done = not self._done_of.get(items[0], False)
+        changed = set_issue_status(self.app.issue_log_file(), [self._number_of[i] for i in items], done)
+        self.refresh()
+        self.status.configure(text=self.t("marked" if done else "unmarked", n=changed))
+        return changed
 
     def delete_selected(self):
         numbers = [self._number_of[i] for i in self.tree.selection() if i in self._number_of]

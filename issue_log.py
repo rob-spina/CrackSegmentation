@@ -6,7 +6,7 @@ While the issue log is on, every save ([S], Save+next) in Mode 1 or Mode 2 asks 
 of the photo had -- masonry joints traced as cracks, edges / cornices / roads traced, rubble, crazing, missing
 cracks ... -- and writes them to '<data folder>/segmentation_issues.csv', one row per photo and category:
 
-    N, image, category, problem, mode, destination
+    N, image, category, problem, mode, destination, status
 
   - N: progressive number of the row (kept when the row is updated);
   - image: the photo file name;
@@ -17,6 +17,7 @@ cracks ... -- and writes them to '<data folder>/segmentation_issues.csv', one ro
     the split is not decided yet (v2.4.0). It is only written down: the photo is not moved. The window proposes
     the set already chosen for the photo, else the set that already holds photos of the same building
     (__BLDGnnn), so a building does not end up in two sets.
+  - status: "done" once the problem has been fixed (v2.5.0, marked in the table), empty while still to do.
 
 Saving the same photo again shows its categories already ticked: the photo's rows are replaced by the new choice
 (untick everything to take the photo off the list). "Skip" leaves the list as it is. The table can be shown over
@@ -29,7 +30,8 @@ import re
 ISSUE_LOG_CODE = 164
 ISSUE_LOG_VIEW_CODE = 165
 ISSUE_LOG_FILE = "segmentation_issues.csv"
-ISSUE_FIELDS = ("N", "image", "category", "problem", "mode", "destination")
+ISSUE_FIELDS = ("N", "image", "category", "problem", "mode", "destination", "status")
+DONE = "done"   # v2.5.0 status of a row already fixed (empty = still to do)
 # Column names of the first 2.4.0 builds (Italian): still read, written back in English.
 LEGACY_FIELDS = {"n": "N", "immagine": "image", "categoria": "category", "problema": "problem", "modalità": "mode",
                  "destinazione": "destination"}
@@ -61,10 +63,11 @@ LEGACY_TEXTS = (
 # v2.4.0: the issue table can be shown in Italian (the file always stays in English).
 HEADINGS = {
     "en": {"N": "N", "image": "image", "category": "category", "problem": "problem", "mode": "mode",
-           "destination": "destination"},
+           "destination": "destination", "status": "status"},
     "it": {"N": "N", "image": "immagine", "category": "categoria", "problem": "problema", "mode": "modalità",
-           "destination": "destinazione"},
+           "destination": "destinazione", "status": "stato"},
 }
+STATUS_SHOWN = {"en": {DONE: "\u2713 done"}, "it": {DONE: "\u2713 fatto"}}
 DESTINATION_IT = {NO_DESTINATION: "nessuna", "Training set": "Training set", "Validation set": "Validation set",
                   "Test set": "Test set"}
 
@@ -80,7 +83,26 @@ def display_row(row, lang="en"):
                 values["problem"] = it_text + problem[len(en_text):]
                 break
         values["destination"] = DESTINATION_IT.get(values["destination"], values["destination"])
+    values["status"] = STATUS_SHOWN.get(lang, STATUS_SHOWN["en"]).get(values["status"], values["status"])
     return values
+
+
+def is_done(row):
+    return (row.get("status") or "").strip() == DONE
+
+
+def set_status(path, numbers, done=True):
+    """v2.5.0: marks the rows whose N is in numbers as done (or back to do). Returns how many changed."""
+    numbers = {str(n) for n in numbers}
+    rows = read_issues(path)
+    changed = 0
+    for r in rows:
+        if r["N"] in numbers and is_done(r) != done:
+            r["status"] = DONE if done else ""
+            changed += 1
+    if changed:
+        write_issues(path, rows)
+    return changed
 
 
 def issue_log_path(data_dir):
@@ -175,12 +197,13 @@ def set_photo_issues(path, photo, mode, picks, destination=NO_DESTINATION):
     next_n = max([_as_int(r["N"]) for r in rows] + [0]) + 1
     new_rows = []
     for category, problem in picks:
+        status = ""
         if category in old:
-            n = old[category]["N"]
+            n, status = old[category]["N"], old[category].get("status", "")   # v2.5.0: a done mark is kept
         else:
             n, next_n = str(next_n), next_n + 1
         new_rows.append({"N": n, "image": photo, "category": category, "problem": problem,
-                         "mode": str(mode), "destination": destination or NO_DESTINATION})
+                         "mode": str(mode), "destination": destination or NO_DESTINATION, "status": status})
     write_issues(path, kept + new_rows)
     return new_rows
 

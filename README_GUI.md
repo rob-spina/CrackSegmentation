@@ -32,6 +32,13 @@ packaging/
 
 **149 test in totale**, tutti verdi.
 
+## Novità 2.5.0: righe completate
+
+Nella tabella **Issues** le righe già corrette si possono segnare: selezionale e premi **Mark as done** (o fai doppio
+clic su una riga). Diventano verdi con un ✓ nella nuova colonna `status` del file (`done`); **Mark as to do** toglie il
+segno e **Hide done rows** mostra solo ciò che resta da fare. In alto il conteggio indica quanti problemi sono fatti. Il
+segno resta anche se la foto viene risalvata con la stessa categoria.
+
 ## Novità 2.4.0: Issue log
 
 Nuovo pulsante **Issue log** nella barra sinistra (sezione Dataset). Quando è attivo (pulsante premuto), ogni
@@ -40,7 +47,7 @@ masonry joints traced as cracks (fughe), B edges, corners, cornices, roads or st
 C rubble or collapse (macerie, crollo), D crazing (cavillatura), E real cracks not traced, F cracks traced badly, X
 other (testo libero), più una nota (zona, cosa
 è stato fatto). Le righe vanno in `segmentation_issues.csv` nella cartella dei dati, una per foto e categoria, con i
-campi `N, image, category, problem, mode, destination`. Nella stessa finestra si sceglie il set di
+campi `N, image, category, problem, mode, destination, status`. Nella stessa finestra si sceglie il set di
 destinazione (Training, Validation, Test set o *Not decided yet* = `none`): viene solo annotato, la foto non viene
 spostata; è proposto il set già scelto per la foto, altrimenti quello che contiene già foto dello stesso edificio. Risalvando la foto le sue categorie sono già spuntate e le sue
 righe vengono sostituite; senza spunte la foto esce dall'elenco; *Skip* lascia l'elenco com'è.
