@@ -2,6 +2,7 @@
 """
 import sys
 import os
+import textwrap
 import cv2
 import time
 
@@ -877,11 +878,14 @@ class IssueLogPanel:
         self.detail.pack(fill="x")
         self.frame.bind("<Configure>", self._fit_detail_width)
         self.tree.bind("<<TreeviewSelect>>", self._show_detail)
+        self.tree.bind("<Configure>", lambda e: self.frame.after_idle(self._rewrap_on_resize)
+                       if hasattr(self.frame, "after_idle") else self._rewrap_on_resize())
         self.status = tk.Label(self.frame, text="", bg="white", fg=self.INK, anchor="w")
         self.status.pack(fill="x", padx=14, pady=4)
         self._number_of = {}   # tree item -> n
         self._status_of = {}   # tree item -> status
         self._image_of = {}    # tree item -> photo name (v2.5.0 Open photo)
+        self._shown_of = {}    # tree item -> the row as shown, problem not wrapped (v2.5.1)
         self._apply_texts()
 
     def t(self, key, **kw):
@@ -922,11 +926,20 @@ class IssueLogPanel:
         self._number_of = {}
         path = self.app.issue_log_file()
         rows = read_issues(path)
-        self._done_of, self._status_of, self._image_of = {}, {}, {}
+        self._done_of, self._status_of, self._image_of, self._shown_of = {}, {}, {}, {}
         hide = bool(self.hide_done.get())
         shown_rows = [r for r in rows if not (hide and issue_is_done(r))]
+        # v2.5.1: a long problem goes on 2-3 lines inside its row (all rows get the height of the tallest one).
+        chars = self._problem_chars()
+        wrapped = {}
+        for r in shown_rows:
+            wrapped[r["N"]] = self.wrap_problem(issue_display_row(r, self.language)["problem"], chars)
+        lines = max([w.count("\n") + 1 for w in wrapped.values()] + [1])
+        self._set_row_lines(lines)
         for i, r in enumerate(shown_rows):
             shown = issue_display_row(r, self.language)
+            full = dict(shown)
+            shown["problem"] = wrapped[r["N"]]
             done = issue_is_done(r)
             if done:
                 tags = ("done",)
@@ -939,6 +952,7 @@ class IssueLogPanel:
             self._image_of[item] = r["image"]
             self._done_of[item] = done
             self._status_of[item] = (r.get("status") or "").strip()
+            self._shown_of[item] = full
         photos = len({r["image"] for r in rows})
         state = self.t("on") if self.app.issue_log_on() else self.t("off")
         self.summary.configure(text=self.t("summary", rows=len(rows), photos=photos,
@@ -946,6 +960,46 @@ class IssueLogPanel:
                                            done=sum(issue_is_done(r) for r in rows), state=state))
         self.status.configure(text=self.t("hint") if rows else self.t("empty", path=path))
         self._show_detail()
+
+    MAX_LINES = 3
+    LINE_PX = 17
+    CHAR_PX = 6.6   # average width of a character of the table font (10 pt)
+
+    def _problem_chars(self):
+        """How many characters fit on one line of the problem column, at its current width."""
+        try:
+            width = int(self.tree.column("problem", "width"))
+        except (TypeError, ValueError, AttributeError, tk.TclError):
+            width = 0
+        width = width or 480
+        return max(30, int((width - 12) / self.CHAR_PX))
+
+    @classmethod
+    def wrap_problem(cls, text, chars):
+        """The problem on at most MAX_LINES lines of 'chars' characters; what does not fit ends with '...'
+        (the whole text is in the box under the table)."""
+        lines = textwrap.wrap(str(text or ""), max(10, chars)) or [""]
+        if len(lines) > cls.MAX_LINES:
+            last = " ".join(lines[cls.MAX_LINES - 1:])
+            lines = lines[:cls.MAX_LINES - 1] + [last[:max(1, chars - 1)].rstrip() + "\u2026"]
+        return "\n".join(lines)
+
+    def _set_row_lines(self, lines):
+        try:
+            ttk.Style().configure("Issues.Treeview", rowheight=self.LINE_PX * max(1, lines) + 8)
+        except Exception:
+            pass
+
+    def _rewrap_on_resize(self, event=None):
+        """The problem column changed width (window resized, a sidebar hidden): the rows are wrapped again."""
+        chars = self._problem_chars()
+        if chars != getattr(self, "_wrapped_at", None) and self._number_of:
+            self._wrapped_at = chars
+            selection = [self._number_of.get(i) for i in self.tree.selection()]
+            self.refresh()
+            keep = [i for i, n in self._number_of.items() if n in selection]
+            if keep:
+                self.tree.selection_set(keep)
 
     _MESSAGE = {ISSUE_DONE: "marked", ISSUE_IN_PROGRESS: "in_progress", "": "unmarked"}
 
@@ -1002,7 +1056,7 @@ class IssueLogPanel:
         if not items:
             self.detail.configure(text=self.t("detail_none"))
             return ""
-        values = dict(zip(DISPLAY_FIELDS, self.tree.item(items[0]).get("values") or ()))
+        values = self._shown_of.get(items[0]) or dict(zip(DISPLAY_FIELDS, self.tree.item(items[0]).get("values") or ()))
         text = (f"{values.get('N', '')}.  {values.get('image', '')}   [{values.get('category', '')}]\n"
                 f"{values.get('problem', '')}")
         if len(items) > 1:
@@ -1014,7 +1068,8 @@ class IssueLogPanel:
         """The selected rows as shown (current language), one per line, columns separated by tabs."""
         lines = []
         for item in items:
-            values = self.tree.item(item).get("values") or ()
+            full = self._shown_of.get(item)   # the whole problem, not the wrapped one
+            values = [full[k] for k in DISPLAY_FIELDS] if full else (self.tree.item(item).get("values") or ())
             lines.append("\t".join(str(v) for v in values))
         return "\n".join(lines)
 

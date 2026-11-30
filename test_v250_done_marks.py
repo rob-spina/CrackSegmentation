@@ -319,6 +319,24 @@ class TestItalianProblemAndCopy(unittest.TestCase):
         self.assertIn("rifare la parete", text)
         self.assertIn("+ altre 1 righe", text)
 
+    def test_long_problems_on_several_lines(self):
+        W = gm.IssueLogPanel.wrap_problem
+        text = "masonry joints traced as cracks -- almost every joint of the stone wall traced: redo it"
+        self.assertEqual(W("short", 40), "short")
+        two = W(text, 50)
+        self.assertEqual(len(two.splitlines()), 2)
+        self.assertEqual(two.replace("\n", " "), text)
+        three = W(text * 3, 40)
+        self.assertEqual(len(three.splitlines()), 3)
+        self.assertTrue(three.endswith("\u2026"))
+        il.set_photo_issues(self.path, "c.jpg", "2", [("A", text)])
+        panel = self._panel()
+        item = panel.tree.get_children()[-1]
+        self.assertIn("\n", panel.tree.item(item)["values"][3], "wrapped in the row")
+        panel.tree.selection_set(item)
+        self.assertIn(text, panel.copy_selected(), "the copy keeps the whole problem on one line")
+        self.assertIn(text, panel._show_detail())
+
     def test_right_click_menu(self):
         panel = self._panel()
         labels = [label for kind, label, _ in panel._row_menu().items if kind == "command"]
