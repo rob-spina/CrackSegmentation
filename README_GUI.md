@@ -38,6 +38,12 @@ Nella tabella Issues il pulsante Open photo era tagliato. Ora l'intestazione con
 il conteggio sta su una riga sottile e tutte le azioni sono pulsanti piccoli nella barra sotto, con **▶ Open photo** per
 primo e nomi più corti (✓ Done, ◐ In progress, ↺ To do, Hide done, 🗑 Delete rows).
 
+Con la bandiera italiana anche le note sono in italiano: nella finestra al salvataggio c'è una seconda casella,
+facoltativa, **Nota in italiano** (nuova colonna `problem_it` del file); senza, si traduce la parte standard e la nota
+resta come è stata scritta. Con il **tasto destro** sulla tabella si copiano le righe selezionate (separate da
+tabulazioni, da incollare con Ctrl/Cmd+V in una mail, un documento o un foglio di calcolo, anche con i nomi delle
+colonne) o i nomi delle immagini; Ctrl/Cmd+C copia le righe selezionate.
+
 ## Novità 2.5.0: righe completate, in corso e Open photo
 
 Nella tabella **Issues** le righe già corrette si possono segnare: selezionale e premi **✓ Done** (o fai doppio
@@ -57,7 +63,7 @@ masonry joints traced as cracks (fughe), B edges, corners, cornices, roads or st
 C rubble or collapse (macerie, crollo), D crazing (cavillatura), E real cracks not traced, F cracks traced badly, X
 other (testo libero), più una nota (zona, cosa
 è stato fatto). Le righe vanno in `segmentation_issues.csv` nella cartella dei dati, una per foto e categoria, con i
-campi `N, image, category, problem, mode, destination, status`. Nella stessa finestra si sceglie il set di
+campi `N, image, category, problem, mode, destination, status, problem_it`. Nella stessa finestra si sceglie il set di
 destinazione (Training, Validation, Test set o *Not decided yet* = `none`): viene solo annotato, la foto non viene
 spostata; è proposto il set già scelto per la foto, altrimenti quello che contiene già foto dello stesso edificio. Risalvando la foto le sue categorie sono già spuntate e le sue
 righe vengono sostituite; senza spunte la foto esce dall'elenco; *Skip* lascia l'elenco com'è.

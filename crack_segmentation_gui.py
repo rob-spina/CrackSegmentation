@@ -25,7 +25,8 @@ from auto_ignore import AUTO_IGNORE_CODE
 from active_learning import ACTIVE_LEARNING_CODE
 from building_filter import (BUILDING_FILTER_CODE, BUILDING_FILTER_LABELLED, BUILDING_FILTER_TO_LABEL,
                              BUILDING_FILTER_ALL)
-from issue_log import (ISSUE_LOG_CODE, ISSUE_LOG_VIEW_CODE, ISSUE_CATEGORIES, OTHER_CATEGORY, ISSUE_FIELDS,
+from issue_log import (ISSUE_LOG_CODE, ISSUE_LOG_VIEW_CODE, ISSUE_CATEGORIES, OTHER_CATEGORY, DISPLAY_FIELDS,
+                       problem_text_it,
                        DESTINATION_KEYS, HEADINGS as ISSUE_HEADINGS, display_row as issue_display_row,
                        problem_text, read_issues, delete_issue_rows, is_done as issue_is_done,
                        is_in_progress as issue_is_in_progress, set_row_status as set_issue_row_status,
@@ -758,12 +759,15 @@ class IssueLogPanel:
     TEXTS = {
         "en": {"title": "Segmentation issues", "close": "\u2715 Close", "delete": "\U0001F5D1 Delete rows",
                "open": "\u25B6 Open photo", "open_need": "Select the row of the photo to open first.",
+               "m_copy": "Copy row(s)", "m_copy_header": "Copy row(s) with column names",
+               "m_copy_name": "Copy image name(s)", "copied": "{n} row(s) copied: paste them with Ctrl/Cmd+V.",
+               "copied_names": "{n} image name(s) copied.",
                "done": "\u2713 Done", "todo": "\u21BA To do", "hide": "Hide done",
                "progress": "\u25D0 In progress",
                "need": "Select one or more rows first (Ctrl/Shift + click for several).",
                "marked": "{n} row(s) marked as done.", "unmarked": "{n} row(s) back to do.",
                "in_progress": "{n} row(s) marked as in progress.",
-               "hint": "Double-click = done / to do, Shift + double-click = in progress",
+               "hint": "Double-click = done / to do, Shift + double-click = in progress, right-click = copy and more",
                "refresh": "\u21BB Refresh",
                "summary": "{rows} problem(s) on {photos} photo(s), {progress} in progress, {done} done   |   issue log {state}",
                "on": "on", "off": "off (Issue log button, left sidebar)", "empty": "No problem logged yet: {path}",
@@ -771,12 +775,15 @@ class IssueLogPanel:
                "ask": "Delete {n} row(s) from the issue log?", "deleted": "{n} row(s) deleted."},
         "it": {"title": "Criticità della segmentazione", "close": "\u2715 Chiudi", "delete": "\U0001F5D1 Cancella righe",
                "open": "\u25B6 Apri foto", "open_need": "Seleziona prima la riga della foto da aprire.",
+               "m_copy": "Copia riga/e", "m_copy_header": "Copia riga/e con i nomi delle colonne",
+               "m_copy_name": "Copia nome/i immagine", "copied": "{n} righe copiate: incollale con Ctrl/Cmd+V.",
+               "copied_names": "{n} nomi di immagine copiati.",
                "done": "\u2713 Fatta", "todo": "\u21BA Da fare", "hide": "Nascondi fatte",
                "progress": "\u25D0 In corso",
                "need": "Seleziona prima una o più righe (Ctrl/Shift + clic per più righe).",
                "marked": "{n} righe segnate come fatte.", "unmarked": "{n} righe di nuovo da fare.",
                "in_progress": "{n} righe segnate in corso.",
-               "hint": "Doppio clic = fatta / da fare, Maiuscolo + doppio clic = in corso",
+               "hint": "Doppio clic = fatta / da fare, Maiuscolo + doppio clic = in corso, tasto destro = copia e altro",
                "refresh": "\u21BB Aggiorna",
                "summary": "{rows} problemi su {photos} foto, {progress} in corso, {done} fatti   |   issue log {state}",
                "on": "attivo", "off": "spento (pulsante Issue log, barra sinistra)",
@@ -834,17 +841,22 @@ class IssueLogPanel:
         style.configure("Issues.Treeview.Heading", background="#d1d5db", foreground="#111827",
                         font=("TkDefaultFont", 10, "bold"))
         style.map("Issues.Treeview", background=[("selected", self.TEAL)], foreground=[("selected", "white")])
-        self.tree = ttk.Treeview(body, columns=ISSUE_FIELDS, show="headings", style="Issues.Treeview",
+        self.tree = ttk.Treeview(body, columns=DISPLAY_FIELDS, show="headings", style="Issues.Treeview",
                                  selectmode="extended")
         widths = {"N": 50, "image": 300, "category": 75, "problem": 480, "mode": 70, "destination": 130,
                   "status": 90}
-        for col in ISSUE_FIELDS:
+        for col in DISPLAY_FIELDS:
             self.tree.column(col, width=widths[col], anchor="w" if col in ("image", "problem") else "center")
         self.tree.tag_configure("odd", background=self.ZEBRA)
         self.tree.tag_configure("done", background="#dcfce7", foreground="#166534")
         self.tree.tag_configure("progress", background="#fed7aa", foreground="#9a3412")
         self.tree.bind("<Double-1>", self._toggle_clicked_row)
         self.tree.bind("<Shift-Double-1>", self._toggle_clicked_row_in_progress)
+        # v2.5.1: right-click menu (copy the rows, open, marks); Ctrl/Cmd+C copies the selected rows.
+        for sequence in ("<Button-3>", "<Button-2>", "<Control-Button-1>"):
+            self.tree.bind(sequence, self._show_row_menu)
+        for sequence in ("<Control-c>", "<Command-c>"):
+            self.tree.bind(sequence, lambda e: (self.copy_selected(), "break")[1])
         scroll = ttk.Scrollbar(body, orient="vertical", command=self.tree.yview)
         self.tree.configure(yscrollcommand=scroll.set)
         scroll.pack(side="right", fill="y")
@@ -869,7 +881,7 @@ class IssueLogPanel:
         self.progress_button.configure(text=self.t("progress"))
         self.hide_check.configure(text=self.t("hide"))
         self.refresh_button.configure(text=self.t("refresh"))
-        for col in ISSUE_FIELDS:
+        for col in DISPLAY_FIELDS:
             self.tree.heading(col, text=ISSUE_HEADINGS[self.language][col])
 
     def _pick_language(self, lang):
@@ -906,7 +918,7 @@ class IssueLogPanel:
                 tags = ("progress",)
             else:
                 tags = ("odd",) if i % 2 else ()
-            item = self.tree.insert("", "end", values=tuple(shown[k] for k in ISSUE_FIELDS), tags=tags)
+            item = self.tree.insert("", "end", values=tuple(shown[k] for k in DISPLAY_FIELDS), tags=tags)
             self._number_of[item] = r["N"]
             self._image_of[item] = r["image"]
             self._done_of[item] = done
@@ -961,6 +973,78 @@ class IssueLogPanel:
         """Shift + double-click: the row under the mouse switches between in progress (orange) and to do."""
         self._toggle_to(self._clicked_items(event), ISSUE_IN_PROGRESS)
         return "break"   # not also the plain double-click
+
+    def _row_values(self, items):
+        """The selected rows as shown (current language), one per line, columns separated by tabs."""
+        lines = []
+        for item in items:
+            values = self.tree.item(item).get("values") or ()
+            lines.append("\t".join(str(v) for v in values))
+        return "\n".join(lines)
+
+    def _to_clipboard(self, text):
+        try:
+            self.frame.clipboard_clear()
+            self.frame.clipboard_append(text)
+        except (AttributeError, tk.TclError):
+            return False
+        return True
+
+    def copy_selected(self, header=False):
+        """v2.5.1: copies the selected rows (tab-separated, ready to paste in a mail, a document or a spreadsheet)."""
+        items = [i for i in self.tree.selection() if i in self._number_of]
+        if not items:
+            self.status.configure(text=self.t("need"))
+            return ""
+        text = self._row_values(items)
+        if header:
+            text = "\t".join(ISSUE_HEADINGS[self.language][c] for c in DISPLAY_FIELDS) + "\n" + text
+        self._to_clipboard(text)
+        self.status.configure(text=self.t("copied", n=len(items)))
+        return text
+
+    def copy_image_names(self):
+        items = [i for i in self.tree.selection() if i in self._image_of]
+        if not items:
+            self.status.configure(text=self.t("need"))
+            return ""
+        text = "\n".join(dict.fromkeys(self._image_of[i] for i in items))
+        self._to_clipboard(text)
+        self.status.configure(text=self.t("copied_names", n=len(text.splitlines())))
+        return text
+
+    def _row_menu(self):
+        menu = tk.Menu(self.frame, tearoff=0)
+        menu.add_command(label=self.t("m_copy"), command=self.copy_selected)
+        menu.add_command(label=self.t("m_copy_header"), command=lambda: self.copy_selected(header=True))
+        menu.add_command(label=self.t("m_copy_name"), command=self.copy_image_names)
+        menu.add_separator()
+        menu.add_command(label=self.t("open"), command=self.open_selected)
+        menu.add_separator()
+        menu.add_command(label=self.t("done"), command=lambda: self.mark_selected(True))
+        menu.add_command(label=self.t("progress"), command=lambda: self.mark_status(ISSUE_IN_PROGRESS))
+        menu.add_command(label=self.t("todo"), command=lambda: self.mark_selected(False))
+        return menu
+
+    def _show_row_menu(self, event):
+        """Right-click: selects the row under the mouse (if not already selected) and shows the menu there."""
+        try:
+            item = self.tree.identify_row(event.y)
+        except (AttributeError, tk.TclError):
+            item = None
+        if item and item not in self.tree.selection():
+            self.tree.selection_set(item)
+        menu = self._row_menu()
+        try:
+            menu.tk_popup(event.x_root, event.y_root)
+        except (AttributeError, tk.TclError):
+            pass
+        finally:
+            try:
+                menu.grab_release()
+            except (AttributeError, tk.TclError):
+                pass
+        return "break"
 
     def open_selected(self):
         """v2.5.0 [Open photo]: closes the table and puts the photo of the (first) selected row on screen."""
@@ -2325,6 +2409,11 @@ class _IssueDialog:
         tk.Label(body, text="Note (zone, what was done) -- added to each problem:").pack(anchor="w", pady=(10, 0))
         self.note = tk.Entry(body, width=64)
         self.note.pack(anchor="w", pady=(2, 0))
+        # v2.5.1: the same note in Italian, shown with the Italian flag (empty = the note above in both languages).
+        tk.Label(body, text="Nota in italiano (optional, shown with the Italian flag):", fg="#555555").pack(
+            anchor="w", pady=(6, 0))
+        self.note_it = tk.Entry(body, width=64)
+        self.note_it.pack(anchor="w", pady=(2, 0))
         tk.Label(body, text="Nothing ticked = no problem: the photo leaves the list.", fg="#555555").pack(
             anchor="w", pady=(8, 0))
         tk.Label(body, text="Destination set (written in the list, the photo is not moved):",
@@ -2347,13 +2436,14 @@ class _IssueDialog:
         self.top.focus_force()
 
     def picks(self):
-        note, other = self.note.get(), self.other.get()
+        """[(category, problem, problem in Italian or '')]."""
+        note, other, note_it = self.note.get(), self.other.get(), self.note_it.get().strip()
         out = []
         for letter in [c for c, _ in ISSUE_CATEGORIES] + [OTHER_CATEGORY]:
             if self.vars[letter].get():
                 text = problem_text(letter, note, other)
                 if text:
-                    out.append((letter, text))
+                    out.append((letter, text, problem_text_it(letter, note_it, other) if note_it else ""))
         return out
 
     def destination_key(self):

@@ -38,7 +38,7 @@ class TestCsv(_Data):
 
     def test_status_column(self):
         with open(self.path, encoding="utf-8-sig") as fh:
-            self.assertEqual(fh.readline().strip(), "N,image,category,problem,mode,destination,status")
+            self.assertEqual(fh.readline().strip(), "N,image,category,problem,mode,destination,status,problem_it")
         self.assertEqual(il.set_status(self.path, ["1", "3"]), 2)
         self.assertEqual([il.is_done(r) for r in il.read_issues(self.path)], [True, False, True])
         self.assertEqual(il.set_status(self.path, ["1"]), 0, "already done")
@@ -241,6 +241,79 @@ class TestOpenPhoto(unittest.TestCase):
         self.assertEqual(panel.open_selected(), "b__BLDG005.jpg")
         self.assertEqual(calls, ["close", il.ISSUE_OPEN_CODE])
         self.assertEqual(self.app.cfg.issue_open_request, "b__BLDG005.jpg")
+
+
+class TestItalianProblemAndCopy(unittest.TestCase):
+    """v2.5.1: the problem in Italian (problem_it) with the Italian flag, and the right-click copy of the rows."""
+
+    def setUp(self):
+        self.dir = tempfile.mkdtemp(prefix="crackseg_it_")
+        self.addCleanup(shutil.rmtree, self.dir, True)
+        self.path = il.issue_log_path(self.dir)
+        il.set_photo_issues(self.path, "a.jpg", "2", [("A", il.problem_text("A", "redo the wall"),
+                                                       il.problem_text_it("A", "rifare la parete"))])
+        il.set_photo_issues(self.path, "b.jpg", "2", [("B", il.problem_text("B", "line on the kerb"))])
+
+    def test_problem_it(self):
+        rows = il.read_issues(self.path)
+        self.assertEqual(il.display_row(rows[0], "it")["problem"],
+                         "fughe di muratura tracciate come fessure -- rifare la parete")
+        self.assertEqual(il.display_row(rows[0], "en")["problem"], "masonry joints traced as cracks -- redo the wall")
+        self.assertEqual(il.display_row(rows[1], "it")["problem"],
+                         "bordi, spigoli, cornici, strade o striature tracciati -- line on the kerb",
+                         "no Italian text: standard part translated, note as written")
+        self.assertNotIn("problem_it", il.DISPLAY_FIELDS)
+
+    def test_old_file_without_problem_it(self):
+        with open(self.path, "w", encoding="utf-8") as fh:
+            fh.write("N,image,category,problem,mode,destination,status\n1,a.jpg,A,x,2,none,done\n")
+        row = il.read_issues(self.path)[0]
+        self.assertEqual((row["problem_it"], row["status"]), ("", "done"))
+
+    def test_dialog_italian_note(self):
+        d = gm._IssueDialog(fake_tkinter.Tk(), "a.jpg", [])
+        d.vars["C"].set(True)
+        d.note.insert(0, "on the right")
+        d.note_it.insert(0, "a destra")
+        self.assertEqual(d.picks(), [("C", "rubble or collapse traced: area to ignore -- on the right",
+                                      "macerie o crollo tracciati: zona da ignorare -- a destra")])
+        d.note_it.delete(0)
+        self.assertEqual(d.picks()[0][2], "", "no Italian note: nothing stored, translated on display")
+
+    def _panel(self):
+        app = make_app()
+        app.cfg.SCRIPT_DIR = self.dir
+        app._toggle_issue_log_view = lambda: None
+        panel = gm.IssueLogPanel(fake_tkinter.Tk(), app)
+        panel.refresh()
+        return panel
+
+    def test_copy_rows(self):
+        panel = self._panel()
+        self.assertEqual(panel.copy_selected(), "")
+        items = panel.tree.get_children()
+        panel.tree.selection_set(items[0], items[1])
+        text = panel.copy_selected()
+        self.assertEqual(text.splitlines()[0].split("\t")[:4],
+                         ["1", "a.jpg", "A", "masonry joints traced as cracks -- redo the wall"])
+        self.assertEqual(len(text.splitlines()), 2)
+        with redirect_stdout(io.StringIO()):
+            panel.set_language("it")
+        panel.tree.selection_set(panel.tree.get_children()[0])
+        text = panel.copy_selected(header=True)
+        self.assertTrue(text.startswith("N\timmagine\tcategoria\tproblema"))
+        self.assertIn("rifare la parete", text)
+        self.assertEqual(panel.copy_image_names(), "a.jpg")
+
+    def test_right_click_menu(self):
+        panel = self._panel()
+        labels = [label for kind, label, _ in panel._row_menu().items if kind == "command"]
+        self.assertEqual(labels[:3], ["Copy row(s)", "Copy row(s) with column names", "Copy image name(s)"])
+        self.assertIn("\u25B6 Open photo", labels)
+        class E:   # noqa: E701 -- a click event
+            x_root = y_root = y = 5
+        panel.tree.selection_set(panel.tree.get_children()[1])
+        self.assertEqual(panel._show_row_menu(E()), "break")
 
 
 if __name__ == "__main__":

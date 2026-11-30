@@ -18,7 +18,9 @@ cracks ... -- and writes them to '<data folder>/segmentation_issues.csv', one ro
     the set already chosen for the photo, else the set that already holds photos of the same building
     (__BLDGnnn), so a building does not end up in two sets.
   - status: "in progress" while the photo is being fixed, "done" once fixed (v2.5.0, marked in the table),
-    empty while still to do.
+    empty while still to do;
+  - problem_it: the problem in Italian (v2.5.1), shown with the Italian flag; empty = the standard description is
+    translated and the note is shown as it was written.
 
 Saving the same photo again shows its categories already ticked: the photo's rows are replaced by the new choice
 (untick everything to take the photo off the list). "Skip" leaves the list as it is. The table can be shown over
@@ -31,7 +33,9 @@ import re
 ISSUE_LOG_CODE = 164
 ISSUE_LOG_VIEW_CODE = 165
 ISSUE_LOG_FILE = "segmentation_issues.csv"
-ISSUE_FIELDS = ("N", "image", "category", "problem", "mode", "destination", "status")
+ISSUE_FIELDS = ("N", "image", "category", "problem", "mode", "destination", "status", "problem_it")
+# The columns of the table: problem_it is not a column of its own, it is the 'problem' shown in Italian (v2.5.1).
+DISPLAY_FIELDS = ISSUE_FIELDS[:-1]
 DONE = "done"   # v2.5.0 status of a row already fixed (empty = still to do)
 IN_PROGRESS = "in progress"   # v2.5.0 status of a photo being fixed now
 STATUSES = ("", IN_PROGRESS, DONE)
@@ -81,7 +85,9 @@ def display_row(row, lang="en"):
     """The values of a row as shown in the table: in Italian the standard problem text and 'none' are translated
     (the note typed by the user stays as it was written)."""
     values = {k: row.get(k, "") for k in ISSUE_FIELDS}
-    if lang == "it":
+    if lang == "it" and (values.get("problem_it") or "").strip():
+        values["problem"] = values["problem_it"].strip()
+    elif lang == "it":
         problem = values["problem"]
         for it_text, en_text in LEGACY_TEXTS:
             if problem.startswith(en_text):
@@ -200,6 +206,19 @@ def building_sets(data_dir, split_dirs, tag):
     return found
 
 
+def problem_text_it(category, note="", other=""):
+    """The Italian problem: the Italian standard description (category X: the free description) -- note."""
+    if category == OTHER_CATEGORY:
+        base = other.strip()
+    else:
+        en = CATEGORY_TEXT.get(category, "")
+        base = next((it for it, e in LEGACY_TEXTS if e == en), en)
+    note = note.strip()
+    if base and note:
+        return f"{base} -- {note}"
+    return base or note
+
+
 def photo_issues(rows, photo):
     return [r for r in rows if r["image"] == photo]
 
@@ -213,14 +232,17 @@ def set_photo_issues(path, photo, mode, picks, destination=NO_DESTINATION):
     kept = [r for r in rows if r["image"] != photo]
     next_n = max([_as_int(r["N"]) for r in rows] + [0]) + 1
     new_rows = []
-    for category, problem in picks:
+    for pick in picks:
+        category, problem = pick[0], pick[1]
+        problem_it = pick[2] if len(pick) > 2 else ""   # v2.5.1: optional Italian text
         status = ""
         if category in old:
             n, status = old[category]["N"], old[category].get("status", "")   # v2.5.0: a done mark is kept
         else:
             n, next_n = str(next_n), next_n + 1
         new_rows.append({"N": n, "image": photo, "category": category, "problem": problem,
-                         "mode": str(mode), "destination": destination or NO_DESTINATION, "status": status})
+                         "mode": str(mode), "destination": destination or NO_DESTINATION, "status": status,
+                         "problem_it": problem_it})
     write_issues(path, kept + new_rows)
     return new_rows
 

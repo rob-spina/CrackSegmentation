@@ -38,7 +38,7 @@ class TestCsv(unittest.TestCase):
         il.set_photo_issues(self.path, "b__BLDG002.jpg", "1", [("B", "cornice")])
         self.assertEqual([r["destination"] for r in il.read_issues(self.path)], ["Test set", "Test set", "none"])
         with open(self.path, encoding="utf-8-sig") as fh:
-            self.assertEqual(fh.readline().strip(), "N,image,category,problem,mode,destination,status")
+            self.assertEqual(fh.readline().strip(), "N,image,category,problem,mode,destination,status,problem_it")
         rows = il.read_issues(self.path)
         self.assertEqual([(r["N"], r["image"], r["category"], r["mode"]) for r in rows],
                          [("1", "a__BLDG001.jpg", "A", "2"), ("2", "a__BLDG001.jpg", "C", "2"),
@@ -66,7 +66,7 @@ class TestCsv(unittest.TestCase):
         self.assertEqual(rows[0]["problem"], "masonry joints traced as cracks -- in alto")
         il.set_photo_issues(self.path, "b.jpg", "1", [("B", "x")])
         with open(self.path, encoding="utf-8-sig") as fh:
-            self.assertEqual(fh.readline().strip(), "N,image,category,problem,mode,destination,status")
+            self.assertEqual(fh.readline().strip(), "N,image,category,problem,mode,destination,status,problem_it")
         self.assertEqual([r["N"] for r in il.read_issues(self.path)], ["7", "8"])
 
     def test_a_linked_list_stays_linked(self):
@@ -184,8 +184,8 @@ class TestGui(unittest.TestCase):
         d.vars["A"].set(True)
         d.note.insert(0, "in basso")
         d._ok()
-        self.assertEqual(d.result, ([("A", "masonry joints traced as cracks -- in basso"),
-                                     ("C", "rubble or collapse traced: area to ignore -- in basso")], "test"))
+        self.assertEqual(d.result, ([("A", "masonry joints traced as cracks -- in basso", ""),
+                                     ("C", "rubble or collapse traced: area to ignore -- in basso", "")], "test"))
         d2 = gm._IssueDialog(fake_tkinter.Tk(), "a.jpg", [])
         self.assertEqual(d2.destination.get(), "none")
         self.assertIsNone(d2.destination_key())
