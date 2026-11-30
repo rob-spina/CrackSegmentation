@@ -17,7 +17,8 @@ cracks ... -- and writes them to '<data folder>/segmentation_issues.csv', one ro
     the split is not decided yet (v2.4.0). It is only written down: the photo is not moved. The window proposes
     the set already chosen for the photo, else the set that already holds photos of the same building
     (__BLDGnnn), so a building does not end up in two sets.
-  - status: "done" once the problem has been fixed (v2.5.0, marked in the table), empty while still to do.
+  - status: "in progress" while the photo is being fixed, "done" once fixed (v2.5.0, marked in the table),
+    empty while still to do.
 
 Saving the same photo again shows its categories already ticked: the photo's rows are replaced by the new choice
 (untick everything to take the photo off the list). "Skip" leaves the list as it is. The table can be shown over
@@ -32,6 +33,9 @@ ISSUE_LOG_VIEW_CODE = 165
 ISSUE_LOG_FILE = "segmentation_issues.csv"
 ISSUE_FIELDS = ("N", "image", "category", "problem", "mode", "destination", "status")
 DONE = "done"   # v2.5.0 status of a row already fixed (empty = still to do)
+IN_PROGRESS = "in progress"   # v2.5.0 status of a photo being fixed now
+STATUSES = ("", IN_PROGRESS, DONE)
+ISSUE_OPEN_CODE = 166   # v2.5.0 [Open photo] of the issue table: the photo of the selected row on screen
 # Column names of the first 2.4.0 builds (Italian): still read, written back in English.
 LEGACY_FIELDS = {"n": "N", "immagine": "image", "categoria": "category", "problema": "problem", "modalità": "mode",
                  "destinazione": "destination"}
@@ -67,7 +71,8 @@ HEADINGS = {
     "it": {"N": "N", "image": "immagine", "category": "categoria", "problem": "problema", "mode": "modalità",
            "destination": "destinazione", "status": "stato"},
 }
-STATUS_SHOWN = {"en": {DONE: "\u2713 done"}, "it": {DONE: "\u2713 fatto"}}
+STATUS_SHOWN = {"en": {DONE: "\u2713 done", IN_PROGRESS: "\u25D0 in progress"},
+                "it": {DONE: "\u2713 fatto", IN_PROGRESS: "\u25D0 in corso"}}
 DESTINATION_IT = {NO_DESTINATION: "nessuna", "Training set": "Training set", "Validation set": "Validation set",
                   "Test set": "Test set"}
 
@@ -91,18 +96,30 @@ def is_done(row):
     return (row.get("status") or "").strip() == DONE
 
 
-def set_status(path, numbers, done=True):
-    """v2.5.0: marks the rows whose N is in numbers as done (or back to do). Returns how many changed."""
+def is_in_progress(row):
+    return (row.get("status") or "").strip() == IN_PROGRESS
+
+
+def set_row_status(path, numbers, status):
+    """v2.5.0: gives the rows whose N is in numbers the status '' (to do), 'in progress' or 'done'.
+    Returns how many changed."""
+    if status not in STATUSES:
+        raise ValueError(f"unknown status {status!r}")
     numbers = {str(n) for n in numbers}
     rows = read_issues(path)
     changed = 0
     for r in rows:
-        if r["N"] in numbers and is_done(r) != done:
-            r["status"] = DONE if done else ""
+        if r["N"] in numbers and (r.get("status") or "").strip() != status:
+            r["status"] = status
             changed += 1
     if changed:
         write_issues(path, rows)
     return changed
+
+
+def set_status(path, numbers, done=True):
+    """v2.5.0: marks the rows whose N is in numbers as done (or back to do). Returns how many changed."""
+    return set_row_status(path, numbers, DONE if done else "")
 
 
 def issue_log_path(data_dir):
@@ -322,6 +339,61 @@ class IssueLogMixin:
         else:
             print(f" [ISSUE LOG] {photo}: no problem, not in the list.")
         return rows
+
+    def request_open_issue_photo(self, image):
+        """v2.5.0 [Open photo]: remembers which photo code 166 must open."""
+        self.cfg.issue_open_request = image
+
+    def _ask_save_before_opening_photo(self, _name=None):
+        """True = save first, False = leave the photo as last saved, None = cancel. The GUI overrides this."""
+        try:
+            answer = input("This photo has unsaved changes. Save them before opening the other photo? "
+                           "[y = save / n = don't save / ENTER = cancel]: ").strip().lower()
+        except EOFError:
+            return None
+        return {"y": True, "s": True, "n": False}.get(answer)
+
+    def _notify_issue_open(self, message):
+        print(f" [ISSUE LOG] {message}")
+
+    def open_issue_photo(self):
+        """Code 166: puts the photo of the issue row on screen, with its building group around it (each photo in the
+        mode it needs, as Filter by building > All). True when the queue moves to it."""
+        from config import IMAGES_DIR_NAME
+        from building_filter import building_tag, building_groups_in, filtered_photos, BUILDING_FILTER_ALL
+        cfg = self.cfg
+        image = getattr(cfg, "issue_open_request", None)
+        cfg.issue_open_request = None
+        if not image:
+            return False
+        path = os.path.join(str(cfg.SCRIPT_DIR), IMAGES_DIR_NAME, image)
+        if not os.path.exists(path):
+            self._notify_issue_open(f"{image} is not in 'Images' (moved to a set or excluded): it cannot be opened.")
+            return False
+        on_screen = not cfg.queue_idle and cfg.CURRENT_IMAGE_PATH
+        if on_screen and os.path.abspath(cfg.CURRENT_IMAGE_PATH) == os.path.abspath(path):
+            print(f" [ISSUE LOG] {image} is already on screen.")
+            return False
+        if on_screen and not self._settle_unsaved_changes("open photo", ask=self._ask_save_before_opening_photo):
+            return False
+        tag = building_tag(image)
+        photos = filtered_photos(building_groups_in(cfg.SCRIPT_DIR), tag, BUILDING_FILTER_ALL) if tag else []
+        if path not in photos:
+            photos = [path]
+        if tag:
+            self._load_building_queue(tag, BUILDING_FILTER_ALL, photos)
+        else:
+            self._clear_building_filter()
+            cfg.image_queue[:] = photos
+            cfg.queue_items_done = 0
+        cfg.modalita_scelta = self._mode_for_photo(path)
+        if cfg.queue_idle:
+            cfg.queue_start_photo = path
+        else:
+            cfg.navigate_target = photos.index(path)
+            cfg.queue_item_consumed = False
+        print(f" [ISSUE LOG] Opening {image}" + (f" ({tag}: {len(photos)} photo(s) in the queue)." if tag else "."))
+        return True
 
     def _toggle_issue_log_view(self):
         """Code 165. Without a window: prints the table. The GUI shows it over the image, like the manual."""

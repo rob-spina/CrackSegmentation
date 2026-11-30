@@ -54,7 +54,7 @@ from delete_image import DeleteImageMixin, DELETE_IMAGE_CODE
 from active_learning import ActiveLearningMixin, ACTIVE_LEARNING_CODE
 from building_filter import BuildingFilterMixin, BUILDING_FILTER_CODE
 from leonardo_link import LeonardoLinkMixin, LEONARDO_CODE
-from issue_log import IssueLogMixin, ISSUE_LOG_CODE, ISSUE_LOG_VIEW_CODE
+from issue_log import IssueLogMixin, ISSUE_LOG_CODE, ISSUE_LOG_VIEW_CODE, ISSUE_OPEN_CODE
 
 
 class CrackSegmentation(IgnoreRegionsMixin, AutoIgnoreMixin, InspectionToolsMixin, AlternativeRoutesMixin, CrackFilterMixin, BuildingPortionMixin,
@@ -6044,6 +6044,9 @@ class CrackSegmentation(IgnoreRegionsMixin, AutoIgnoreMixin, InspectionToolsMixi
         elif key_clean == ISSUE_LOG_VIEW_CODE:   # v2.4.0: the issue table over the image, like the manual
             self._toggle_issue_log_view()
 
+        elif key_clean == ISSUE_OPEN_CODE:   # v2.5.0: the photo of the selected issue row on screen
+            return self.open_issue_photo()
+
         elif key_clean == SAM_RECOMPUTE_MAP_CODE:   # v2.0.1: the crack map of this photo computed again, here
             self.recompute_sam_map_here()
 
@@ -6204,7 +6207,12 @@ class CrackSegmentation(IgnoreRegionsMixin, AutoIgnoreMixin, InspectionToolsMixi
 
     def _mode_start_position(self):
         """Where a freshly (re)built queue starts: Mode 2 on the last segmented photo, Mode 1 on the first.
-        v2.0.1: Mode 2 with only the photos [To be reviewed] starts on the first of them (they are all to see)."""
+        v2.0.1: Mode 2 with only the photos [To be reviewed] starts on the first of them (they are all to see).
+        v2.5.0: a photo opened from the issue table starts the queue on itself."""
+        start = getattr(self.cfg, "queue_start_photo", None)
+        self.cfg.queue_start_photo = None
+        if start and start in self.cfg.image_queue:
+            return self.cfg.image_queue.index(start)
         if self.cfg.modalita_scelta == "2" and self.cfg.review_state.get("filter") == "review":
             print(f"[MODE 2] {len(self.cfg.image_queue)} photo(s) to be reviewed, from the first.")
             return 0
@@ -6362,6 +6370,9 @@ class CrackSegmentation(IgnoreRegionsMixin, AutoIgnoreMixin, InspectionToolsMixi
             self.toggle_issue_log()
         elif code == ISSUE_LOG_VIEW_CODE:   # v2.4.0: the issue table
             self._toggle_issue_log_view()
+        elif code == ISSUE_OPEN_CODE:   # v2.5.0: loads the photo of the issue row
+            if self.open_issue_photo():
+                return True
         elif code == LEONARDO_CODE:   # v2.0.1: the Leonardo window
             self.run_leonardo()
         elif code == REVIEW_BY_DATE_CODE:   # v2.0.1: marks only, nothing to reload

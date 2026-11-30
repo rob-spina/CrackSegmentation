@@ -28,7 +28,8 @@ from building_filter import (BUILDING_FILTER_CODE, BUILDING_FILTER_LABELLED, BUI
 from issue_log import (ISSUE_LOG_CODE, ISSUE_LOG_VIEW_CODE, ISSUE_CATEGORIES, OTHER_CATEGORY, ISSUE_FIELDS,
                        DESTINATION_KEYS, HEADINGS as ISSUE_HEADINGS, display_row as issue_display_row,
                        problem_text, read_issues, delete_issue_rows, is_done as issue_is_done,
-                       set_status as set_issue_status)
+                       is_in_progress as issue_is_in_progress, set_row_status as set_issue_row_status,
+                       DONE as ISSUE_DONE, IN_PROGRESS as ISSUE_IN_PROGRESS, ISSUE_OPEN_CODE)
 from leonardo_link import LEONARDO_CODE, FIELDS as LEONARDO_FIELDS, save_settings as save_leonardo_settings
 from building_groups import GROUP_PHOTOS_CODE, progress_text as group_progress_text
 from review_flags import review_key, REVIEW_CODE, REVIEW_BY_DATE_CODE, REVIEW_FILTER_ONLY, REVIEW_FILTER_OTHERS, REVIEW_FILTER_ALL
@@ -755,20 +756,28 @@ class IssueLogPanel:
     NAVY, TEAL, INK, ZEBRA = "#0f3460", "#1f8a9e", "#1f2937", "#f3f7f9"
     TEXTS = {
         "en": {"title": "Segmentation issues", "close": "\u2715 Close", "delete": "Delete selected rows",
+               "open": "\u25B6 Open photo", "open_need": "Select the row of the photo to open first.",
                "done": "\u2713 Mark as done", "todo": "\u21BA Mark as to do", "hide": "Hide done rows",
+               "progress": "\u25D0 Mark as in progress",
                "need": "Select one or more rows first (Ctrl/Shift + click for several).",
                "marked": "{n} row(s) marked as done.", "unmarked": "{n} row(s) back to do.",
+               "in_progress": "{n} row(s) marked as in progress.",
+               "hint": "Double-click = done / to do, Shift + double-click = in progress",
                "refresh": "\u21BB Refresh",
-               "summary": "{rows} problem(s) on {photos} photo(s), {done} done   |   issue log {state}",
+               "summary": "{rows} problem(s) on {photos} photo(s), {progress} in progress, {done} done   |   issue log {state}",
                "on": "on", "off": "off (Issue log button, left sidebar)", "empty": "No problem logged yet: {path}",
                "select": "Select one or more rows first (Ctrl/Shift + click for several).",
                "ask": "Delete {n} row(s) from the issue log?", "deleted": "{n} row(s) deleted."},
         "it": {"title": "Criticità della segmentazione", "close": "\u2715 Chiudi", "delete": "Cancella righe selezionate",
+               "open": "\u25B6 Apri foto", "open_need": "Seleziona prima la riga della foto da aprire.",
                "done": "\u2713 Segna come fatta", "todo": "\u21BA Segna da fare", "hide": "Nascondi righe fatte",
+               "progress": "\u25D0 Segna in corso",
                "need": "Seleziona prima una o più righe (Ctrl/Shift + clic per più righe).",
                "marked": "{n} righe segnate come fatte.", "unmarked": "{n} righe di nuovo da fare.",
+               "in_progress": "{n} righe segnate in corso.",
+               "hint": "Doppio clic = fatta / da fare, Maiuscolo + doppio clic = in corso",
                "refresh": "\u21BB Aggiorna",
-               "summary": "{rows} problemi su {photos} foto, {done} fatti   |   issue log {state}",
+               "summary": "{rows} problemi su {photos} foto, {progress} in corso, {done} fatti   |   issue log {state}",
                "on": "attivo", "off": "spento (pulsante Issue log, barra sinistra)",
                "empty": "Nessun problema registrato: {path}",
                "select": "Seleziona prima una o più righe (Ctrl/Shift + clic per più righe).",
@@ -789,11 +798,17 @@ class IssueLogPanel:
         self.close_button.pack(side="right", padx=12, pady=6)
         self.flags = FlagSwitch(header, self.language, self._pick_language, bg=self.NAVY)
         self.flags.frame.pack(side="right", padx=6)
+        # v2.5.0: the photo of the selected row on screen, the table closed.
+        self.open_button = tk.Button(header, text="", command=self.open_selected, cursor="hand2")
+        self.open_button.pack(side="right", padx=6, pady=6)
         actions = tk.Frame(self.frame, bg="#e8f1f4")
         actions.pack(fill="x")
         # v2.5.0: rows already fixed are marked done (green, with a tick); double-click toggles one row.
         self.done_button = tk.Button(actions, text="", command=lambda: self.mark_selected(True), cursor="hand2")
         self.done_button.pack(side="left", padx=(14, 4), pady=6)
+        self.progress_button = tk.Button(actions, text="", command=lambda: self.mark_status(ISSUE_IN_PROGRESS),
+                                         cursor="hand2")
+        self.progress_button.pack(side="left", padx=4, pady=6)
         self.todo_button = tk.Button(actions, text="", command=lambda: self.mark_selected(False), cursor="hand2")
         self.todo_button.pack(side="left", padx=4, pady=6)
         self.hide_done = tk.BooleanVar(master=self.frame, value=False)
@@ -820,7 +835,9 @@ class IssueLogPanel:
             self.tree.column(col, width=widths[col], anchor="w" if col in ("image", "problem") else "center")
         self.tree.tag_configure("odd", background=self.ZEBRA)
         self.tree.tag_configure("done", background="#dcfce7", foreground="#166534")
+        self.tree.tag_configure("progress", background="#fed7aa", foreground="#9a3412")
         self.tree.bind("<Double-1>", self._toggle_clicked_row)
+        self.tree.bind("<Shift-Double-1>", self._toggle_clicked_row_in_progress)
         scroll = ttk.Scrollbar(body, orient="vertical", command=self.tree.yview)
         self.tree.configure(yscrollcommand=scroll.set)
         scroll.pack(side="right", fill="y")
@@ -828,6 +845,8 @@ class IssueLogPanel:
         self.status = tk.Label(self.frame, text="", bg="white", fg=self.INK, anchor="w")
         self.status.pack(fill="x", padx=14, pady=4)
         self._number_of = {}   # tree item -> n
+        self._status_of = {}   # tree item -> status
+        self._image_of = {}    # tree item -> photo name (v2.5.0 Open photo)
         self._apply_texts()
 
     def t(self, key, **kw):
@@ -837,8 +856,10 @@ class IssueLogPanel:
         self.title.configure(text=self.t("title"))
         self.close_button.configure(text=self.t("close"))
         self.delete_button.configure(text=self.t("delete"))
+        self.open_button.configure(text=self.t("open"))
         self.done_button.configure(text=self.t("done"))
         self.todo_button.configure(text=self.t("todo"))
+        self.progress_button.configure(text=self.t("progress"))
         self.hide_check.configure(text=self.t("hide"))
         self.refresh_button.configure(text=self.t("refresh"))
         for col in ISSUE_FIELDS:
@@ -866,49 +887,85 @@ class IssueLogPanel:
         self._number_of = {}
         path = self.app.issue_log_file()
         rows = read_issues(path)
-        self._done_of = {}
+        self._done_of, self._status_of, self._image_of = {}, {}, {}
         hide = bool(self.hide_done.get())
         shown_rows = [r for r in rows if not (hide and issue_is_done(r))]
         for i, r in enumerate(shown_rows):
             shown = issue_display_row(r, self.language)
             done = issue_is_done(r)
-            tags = ("done",) if done else (("odd",) if i % 2 else ())
+            if done:
+                tags = ("done",)
+            elif issue_is_in_progress(r):
+                tags = ("progress",)
+            else:
+                tags = ("odd",) if i % 2 else ()
             item = self.tree.insert("", "end", values=tuple(shown[k] for k in ISSUE_FIELDS), tags=tags)
             self._number_of[item] = r["N"]
+            self._image_of[item] = r["image"]
             self._done_of[item] = done
+            self._status_of[item] = (r.get("status") or "").strip()
         photos = len({r["image"] for r in rows})
         state = self.t("on") if self.app.issue_log_on() else self.t("off")
         self.summary.configure(text=self.t("summary", rows=len(rows), photos=photos,
+                                           progress=sum(issue_is_in_progress(r) for r in rows),
                                            done=sum(issue_is_done(r) for r in rows), state=state))
-        self.status.configure(text=path if rows else self.t("empty", path=path))
+        self.status.configure(text=self.t("hint") if rows else self.t("empty", path=path))
 
-    def mark_selected(self, done=True):
-        """v2.5.0: the selected rows become done (green, tick) or go back to do."""
+    _MESSAGE = {ISSUE_DONE: "marked", ISSUE_IN_PROGRESS: "in_progress", "": "unmarked"}
+
+    def mark_status(self, status):
+        """v2.5.0: the selected rows become done (green, tick), in progress (orange) or back to do ('')."""
         numbers = [self._number_of[i] for i in self.tree.selection() if i in self._number_of]
         if not numbers:
             self.status.configure(text=self.t("need"))
             return 0
-        changed = set_issue_status(self.app.issue_log_file(), numbers, done)
+        changed = set_issue_row_status(self.app.issue_log_file(), numbers, status)
         self.refresh()
-        self.status.configure(text=self.t("marked" if done else "unmarked", n=changed))
+        self.status.configure(text=self.t(self._MESSAGE[status], n=changed))
         return changed
 
-    def _toggle_clicked_row(self, event=None):
-        """Double-click: the row under the mouse switches between done and to do."""
+    def mark_selected(self, done=True):
+        return self.mark_status(ISSUE_DONE if done else "")
+
+    def _clicked_items(self, event):
         item = None
         try:
             item = self.tree.identify_row(event.y) if event is not None else None
         except (AttributeError, tk.TclError):
             item = None
         items = [item] if item else list(self.tree.selection())
-        items = [i for i in items if i in self._number_of]
+        return [i for i in items if i in self._number_of]
+
+    def _toggle_to(self, items, status):
+        """The rows switch to status, or back to do when they already have it."""
         if not items:
             return 0
-        done = not self._done_of.get(items[0], False)
-        changed = set_issue_status(self.app.issue_log_file(), [self._number_of[i] for i in items], done)
+        new = "" if self._status_of.get(items[0], "") == status else status
+        changed = set_issue_row_status(self.app.issue_log_file(), [self._number_of[i] for i in items], new)
         self.refresh()
-        self.status.configure(text=self.t("marked" if done else "unmarked", n=changed))
+        self.status.configure(text=self.t(self._MESSAGE[new], n=changed))
         return changed
+
+    def _toggle_clicked_row(self, event=None):
+        """Double-click: the row under the mouse switches between done and to do."""
+        return self._toggle_to(self._clicked_items(event), ISSUE_DONE)
+
+    def _toggle_clicked_row_in_progress(self, event=None):
+        """Shift + double-click: the row under the mouse switches between in progress (orange) and to do."""
+        self._toggle_to(self._clicked_items(event), ISSUE_IN_PROGRESS)
+        return "break"   # not also the plain double-click
+
+    def open_selected(self):
+        """v2.5.0 [Open photo]: closes the table and puts the photo of the (first) selected row on screen."""
+        items = [i for i in self.tree.selection() if i in self._image_of]
+        if not items:
+            self.status.configure(text=self.t("open_need"))
+            return None
+        image = self._image_of[items[0]]
+        self.app.request_open_issue_photo(image)
+        self.app._toggle_issue_log_view()   # back to the photo area
+        self.app._send(ISSUE_OPEN_CODE)
+        return image
 
     def delete_selected(self):
         numbers = [self._number_of[i] for i in self.tree.selection() if i in self._number_of]
@@ -3008,6 +3065,14 @@ class GuiCrackSegmentation(CrackSegmentation):
         message = (f"This photo has changes not saved yet.\n\nSave them before moving it to '{set_name}'?\n\n"
                    "Yes = save, then move\nNo = move it as last saved\nCancel = do nothing")
         return messagebox.askyesnocancel("Crack Detector - Unsaved changes", message, parent=self._tk_root)
+
+    def _ask_save_before_opening_photo(self, _name=None):
+        message = ("This photo has changes not saved yet.\n\nSave them before opening the photo of the issue list?\n\n"
+                   "Yes = save, then open\nNo = don't save (the changes are lost)\nCancel = stay on this photo")
+        return messagebox.askyesnocancel("Crack Detector - Open photo", message, parent=self._tk_root)
+
+    def _notify_issue_open(self, message):
+        messagebox.showinfo("Crack Detector - Open photo", message, parent=self._tk_root)
 
     def _ask_save_before_building_filter(self, _name=None):
         message = ("This photo has changes not saved yet.\n\nSave them before loading another building?\n\n"
