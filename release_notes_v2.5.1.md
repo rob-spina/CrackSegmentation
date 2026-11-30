@@ -7,6 +7,8 @@ Fix release for 2.5.0.
 - **Issue table: Open photo was cut off.** Between the two sidebars the header had no room for the **Open photo** button. The header now keeps only the title, the flags and Close; the counts have a thin line of their own, and every action is a small button on the bar below, **▶ Open photo** first, with shorter labels: **✓ Done**, **◐ In progress**, **↺ To do**, **Hide done**, **🗑 Delete rows** (in Italian: Apri foto, Fatta, In corso, Da fare, Nascondi fatte, Cancella righe).
 - **Issue table in Italian: the notes stayed in English.** With the Italian flag only the standard description of a problem was translated, not the note after it. A row can now keep its problem in Italian too (new column `problem_it`): the issue window has a second, optional box **Nota in italiano**, and the Italian flag shows that text. Without it, the standard description is translated and the note is shown as it was written.
 
+- **Issue table: long problems were cut.** A table cell cannot wrap: the problem column now takes all the free width, the table scrolls sideways, and the whole problem of the selected row is shown on several lines in a box under the table.
+
 ### New
 
 - **Right-click on the issue table**: a menu to **copy the selected rows** (tab-separated, ready to paste with Ctrl/Cmd+V in a mail, a document or a spreadsheet; also with the column names), **copy the image names**, open the photo and mark the rows done / in progress / to do. Ctrl/Cmd+C copies the selected rows too.

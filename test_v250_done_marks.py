@@ -305,6 +305,20 @@ class TestItalianProblemAndCopy(unittest.TestCase):
         self.assertIn("rifare la parete", text)
         self.assertEqual(panel.copy_image_names(), "a.jpg")
 
+    def test_full_problem_under_the_table(self):
+        panel = self._panel()
+        self.assertIn("Select a row", panel.detail.kw["text"])
+        panel.tree.selection_set(panel.tree.get_children()[0])
+        text = panel._show_detail()
+        self.assertIn("masonry joints traced as cracks -- redo the wall", text)
+        self.assertIn("a.jpg", text)
+        with redirect_stdout(io.StringIO()):
+            panel.set_language("it")
+        panel.tree.selection_set(panel.tree.get_children()[0], panel.tree.get_children()[1])
+        text = panel._show_detail()
+        self.assertIn("rifare la parete", text)
+        self.assertIn("+ altre 1 righe", text)
+
     def test_right_click_menu(self):
         panel = self._panel()
         labels = [label for kind, label, _ in panel._row_menu().items if kind == "command"]

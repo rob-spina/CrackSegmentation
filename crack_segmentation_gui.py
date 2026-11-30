@@ -759,6 +759,8 @@ class IssueLogPanel:
     TEXTS = {
         "en": {"title": "Segmentation issues", "close": "\u2715 Close", "delete": "\U0001F5D1 Delete rows",
                "open": "\u25B6 Open photo", "open_need": "Select the row of the photo to open first.",
+               "detail_none": "Select a row to read its whole problem here.",
+               "detail_more": "(+ {n} more row(s) selected)",
                "m_copy": "Copy row(s)", "m_copy_header": "Copy row(s) with column names",
                "m_copy_name": "Copy image name(s)", "copied": "{n} row(s) copied: paste them with Ctrl/Cmd+V.",
                "copied_names": "{n} image name(s) copied.",
@@ -775,6 +777,8 @@ class IssueLogPanel:
                "ask": "Delete {n} row(s) from the issue log?", "deleted": "{n} row(s) deleted."},
         "it": {"title": "Criticità della segmentazione", "close": "\u2715 Chiudi", "delete": "\U0001F5D1 Cancella righe",
                "open": "\u25B6 Apri foto", "open_need": "Seleziona prima la riga della foto da aprire.",
+               "detail_none": "Seleziona una riga per leggere qui tutto il problema.",
+               "detail_more": "(+ altre {n} righe selezionate)",
                "m_copy": "Copia riga/e", "m_copy_header": "Copia riga/e con i nomi delle colonne",
                "m_copy_name": "Copia nome/i immagine", "copied": "{n} righe copiate: incollale con Ctrl/Cmd+V.",
                "copied_names": "{n} nomi di immagine copiati.",
@@ -846,7 +850,9 @@ class IssueLogPanel:
         widths = {"N": 50, "image": 300, "category": 75, "problem": 480, "mode": 70, "destination": 130,
                   "status": 90}
         for col in DISPLAY_FIELDS:
-            self.tree.column(col, width=widths[col], anchor="w" if col in ("image", "problem") else "center")
+            # v2.5.1: the problem column takes the free width; the full text is also in the box under the table.
+            self.tree.column(col, width=widths[col], minwidth=40, stretch=(col == "problem"),
+                             anchor="w" if col in ("image", "problem") else "center")
         self.tree.tag_configure("odd", background=self.ZEBRA)
         self.tree.tag_configure("done", background="#dcfce7", foreground="#166534")
         self.tree.tag_configure("progress", background="#fed7aa", foreground="#9a3412")
@@ -858,9 +864,19 @@ class IssueLogPanel:
         for sequence in ("<Control-c>", "<Command-c>"):
             self.tree.bind(sequence, lambda e: (self.copy_selected(), "break")[1])
         scroll = ttk.Scrollbar(body, orient="vertical", command=self.tree.yview)
-        self.tree.configure(yscrollcommand=scroll.set)
-        scroll.pack(side="right", fill="y")
-        self.tree.pack(side="left", fill="both", expand=True)
+        hscroll = ttk.Scrollbar(body, orient="horizontal", command=self.tree.xview)   # v2.5.1
+        self.tree.configure(yscrollcommand=scroll.set, xscrollcommand=hscroll.set)
+        self.tree.grid(row=0, column=0, sticky="nsew")
+        scroll.grid(row=0, column=1, sticky="ns")
+        hscroll.grid(row=1, column=0, sticky="ew")
+        body.grid_rowconfigure(0, weight=1)
+        body.grid_columnconfigure(0, weight=1)
+        # v2.5.1: a table cell cannot wrap, so the whole problem of the selected row is shown here, on several lines.
+        self.detail = tk.Label(self.frame, text="", bg="#eef4f8", fg=self.INK, anchor="w", justify="left",
+                               wraplength=900, font=("TkDefaultFont", 11), padx=12, pady=6)
+        self.detail.pack(fill="x")
+        self.frame.bind("<Configure>", self._fit_detail_width)
+        self.tree.bind("<<TreeviewSelect>>", self._show_detail)
         self.status = tk.Label(self.frame, text="", bg="white", fg=self.INK, anchor="w")
         self.status.pack(fill="x", padx=14, pady=4)
         self._number_of = {}   # tree item -> n
@@ -929,6 +945,7 @@ class IssueLogPanel:
                                            progress=sum(issue_is_in_progress(r) for r in rows),
                                            done=sum(issue_is_done(r) for r in rows), state=state))
         self.status.configure(text=self.t("hint") if rows else self.t("empty", path=path))
+        self._show_detail()
 
     _MESSAGE = {ISSUE_DONE: "marked", ISSUE_IN_PROGRESS: "in_progress", "": "unmarked"}
 
@@ -973,6 +990,25 @@ class IssueLogPanel:
         """Shift + double-click: the row under the mouse switches between in progress (orange) and to do."""
         self._toggle_to(self._clicked_items(event), ISSUE_IN_PROGRESS)
         return "break"   # not also the plain double-click
+
+    def _fit_detail_width(self, event=None):
+        width = getattr(event, "width", 0) or 0
+        if width > 100:
+            self.detail.configure(wraplength=width - 40)
+
+    def _show_detail(self, event=None):
+        """The full problem of the selected row (the table cuts long texts)."""
+        items = [i for i in self.tree.selection() if i in self._number_of]
+        if not items:
+            self.detail.configure(text=self.t("detail_none"))
+            return ""
+        values = dict(zip(DISPLAY_FIELDS, self.tree.item(items[0]).get("values") or ()))
+        text = (f"{values.get('N', '')}.  {values.get('image', '')}   [{values.get('category', '')}]\n"
+                f"{values.get('problem', '')}")
+        if len(items) > 1:
+            text += "\n" + self.t("detail_more", n=len(items) - 1)
+        self.detail.configure(text=text)
+        return text
 
     def _row_values(self, items):
         """The selected rows as shown (current language), one per line, columns separated by tabs."""

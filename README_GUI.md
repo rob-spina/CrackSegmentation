@@ -42,7 +42,9 @@ Con la bandiera italiana anche le note sono in italiano: nella finestra al salva
 facoltativa, **Nota in italiano** (nuova colonna `problem_it` del file); senza, si traduce la parte standard e la nota
 resta come è stata scritta. Con il **tasto destro** sulla tabella si copiano le righe selezionate (separate da
 tabulazioni, da incollare con Ctrl/Cmd+V in una mail, un documento o un foglio di calcolo, anche con i nomi delle
-colonne) o i nomi delle immagini; Ctrl/Cmd+C copia le righe selezionate.
+colonne) o i nomi delle immagini; Ctrl/Cmd+C copia le righe selezionate. I problemi lunghi non si tagliano più: la colonna
+problema prende tutto lo spazio libero, la tabella scorre anche di lato e il testo completo della riga selezionata
+compare su più righe nel riquadro sotto la tabella.
 
 ## Novità 2.5.0: righe completate, in corso e Open photo
 
