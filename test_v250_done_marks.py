@@ -2,8 +2,8 @@
 
 Headless tests for the 2.5.0 done marks of the issue table (issue_log.py, IssueLogPanel):
   - the new 'status' column of segmentation_issues.csv ('done' or empty), older files read with it empty;
-  - Mark as done / Mark as to do on the selected rows, double-click toggles a row, done rows green with a tick;
-  - Mark as in progress / Shift + double-click: orange rows ('in progress'), counted in the header;
+  - Done / To do buttons on the selected rows, double-click toggles a row, done rows green with a tick;
+  - In progress button / Shift + double-click: orange rows ('in progress'), counted in the header;
   - Hide done rows; a done mark survives saving the photo again with the same category.
 
 Run with:  python3 -m unittest test_v250_done_marks -v
@@ -116,7 +116,7 @@ class TestPanel(_Data):
         panel = self._panel()
         with redirect_stdout(io.StringIO()):
             panel.set_language("it")
-        self.assertEqual(panel.done_button.kw["text"], "✓ Segna come fatta")
+        self.assertEqual(panel.done_button.kw["text"], "\u2713 Fatta")
         self.assertEqual(panel.tree.headings["status"]["text"], "stato")
 
 
@@ -147,7 +147,7 @@ class TestInProgress(_Data):
         first = panel.tree.get_children()[0]
         self.assertEqual(panel.tree.item(first)["tags"], ("progress",))
         self.assertIn("1 in progress, 0 done", panel.summary.kw["text"])
-        self.assertEqual(panel.progress_button.kw["text"], "\u25D0 Mark as in progress")
+        self.assertEqual(panel.progress_button.kw["text"], "\u25D0 In progress")
 
     def test_shift_double_click(self):
         panel = self._panel()

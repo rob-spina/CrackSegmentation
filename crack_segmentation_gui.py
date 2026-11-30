@@ -754,11 +754,12 @@ class IssueLogPanel:
     Italian (only the display: the file stays in English)."""
 
     NAVY, TEAL, INK, ZEBRA = "#0f3460", "#1f8a9e", "#1f2937", "#f3f7f9"
+    SMALL = ("TkDefaultFont", 10)
     TEXTS = {
-        "en": {"title": "Segmentation issues", "close": "\u2715 Close", "delete": "Delete selected rows",
+        "en": {"title": "Segmentation issues", "close": "\u2715 Close", "delete": "\U0001F5D1 Delete rows",
                "open": "\u25B6 Open photo", "open_need": "Select the row of the photo to open first.",
-               "done": "\u2713 Mark as done", "todo": "\u21BA Mark as to do", "hide": "Hide done rows",
-               "progress": "\u25D0 Mark as in progress",
+               "done": "\u2713 Done", "todo": "\u21BA To do", "hide": "Hide done",
+               "progress": "\u25D0 In progress",
                "need": "Select one or more rows first (Ctrl/Shift + click for several).",
                "marked": "{n} row(s) marked as done.", "unmarked": "{n} row(s) back to do.",
                "in_progress": "{n} row(s) marked as in progress.",
@@ -768,10 +769,10 @@ class IssueLogPanel:
                "on": "on", "off": "off (Issue log button, left sidebar)", "empty": "No problem logged yet: {path}",
                "select": "Select one or more rows first (Ctrl/Shift + click for several).",
                "ask": "Delete {n} row(s) from the issue log?", "deleted": "{n} row(s) deleted."},
-        "it": {"title": "Criticità della segmentazione", "close": "\u2715 Chiudi", "delete": "Cancella righe selezionate",
+        "it": {"title": "Criticità della segmentazione", "close": "\u2715 Chiudi", "delete": "\U0001F5D1 Cancella righe",
                "open": "\u25B6 Apri foto", "open_need": "Seleziona prima la riga della foto da aprire.",
-               "done": "\u2713 Segna come fatta", "todo": "\u21BA Segna da fare", "hide": "Nascondi righe fatte",
-               "progress": "\u25D0 Segna in corso",
+               "done": "\u2713 Fatta", "todo": "\u21BA Da fare", "hide": "Nascondi fatte",
+               "progress": "\u25D0 In corso",
                "need": "Seleziona prima una o più righe (Ctrl/Shift + clic per più righe).",
                "marked": "{n} righe segnate come fatte.", "unmarked": "{n} righe di nuovo da fare.",
                "in_progress": "{n} righe segnate in corso.",
@@ -790,35 +791,41 @@ class IssueLogPanel:
         self.frame = tk.Frame(master, bg="white")
         header = tk.Frame(self.frame, bg=self.NAVY)
         header.pack(fill="x")
-        self.title = tk.Label(header, text="", bg=self.NAVY, fg="white", font=("TkDefaultFont", 15, "bold"))
-        self.title.pack(side="left", padx=14, pady=8)
-        self.summary = tk.Label(header, text="", bg=self.NAVY, fg="#cfe3ea", font=("TkDefaultFont", 10))
-        self.summary.pack(side="left", padx=10)
-        self.close_button = tk.Button(header, text="", command=self.app._toggle_issue_log_view, cursor="hand2")
-        self.close_button.pack(side="right", padx=12, pady=6)
+        # v2.5.0: the space between the sidebars is narrow -- the header keeps only the title, the flags and Close;
+        # the counts go on their own line and every action is a small button on the bar below.
+        self.title = tk.Label(header, text="", bg=self.NAVY, fg="white", font=("TkDefaultFont", 13, "bold"))
+        self.title.pack(side="left", padx=12, pady=6)
+        self.close_button = tk.Button(header, text="", command=self.app._toggle_issue_log_view, cursor="hand2",
+                                      font=self.SMALL)
+        self.close_button.pack(side="right", padx=10, pady=5)
         self.flags = FlagSwitch(header, self.language, self._pick_language, bg=self.NAVY)
-        self.flags.frame.pack(side="right", padx=6)
-        # v2.5.0: the photo of the selected row on screen, the table closed.
-        self.open_button = tk.Button(header, text="", command=self.open_selected, cursor="hand2")
-        self.open_button.pack(side="right", padx=6, pady=6)
+        self.flags.frame.pack(side="right", padx=4)
+        self.summary = tk.Label(self.frame, text="", bg="#1e4a7a", fg="#e0edf5", anchor="w", font=self.SMALL)
+        self.summary.pack(fill="x", ipady=2)
         actions = tk.Frame(self.frame, bg="#e8f1f4")
         actions.pack(fill="x")
+
+        def small_button(key, command):
+            button = tk.Button(actions, text="", command=command, cursor="hand2", font=self.SMALL, padx=4, pady=1)
+            button.pack(side="left", padx=(0, 3), pady=4)
+            return button
+
+        tk.Frame(actions, width=8, bg="#e8f1f4").pack(side="left")
+        # v2.5.0: the photo of the selected row on screen, the table closed.
+        self.open_button = small_button("open", self.open_selected)
+        tk.Frame(actions, width=10, bg="#e8f1f4").pack(side="left")
         # v2.5.0: rows already fixed are marked done (green, with a tick); double-click toggles one row.
-        self.done_button = tk.Button(actions, text="", command=lambda: self.mark_selected(True), cursor="hand2")
-        self.done_button.pack(side="left", padx=(14, 4), pady=6)
-        self.progress_button = tk.Button(actions, text="", command=lambda: self.mark_status(ISSUE_IN_PROGRESS),
-                                         cursor="hand2")
-        self.progress_button.pack(side="left", padx=4, pady=6)
-        self.todo_button = tk.Button(actions, text="", command=lambda: self.mark_selected(False), cursor="hand2")
-        self.todo_button.pack(side="left", padx=4, pady=6)
+        self.done_button = small_button("done", lambda: self.mark_selected(True))
+        self.progress_button = small_button("progress", lambda: self.mark_status(ISSUE_IN_PROGRESS))
+        self.todo_button = small_button("todo", lambda: self.mark_selected(False))
         self.hide_done = tk.BooleanVar(master=self.frame, value=False)
         self.hide_check = tk.Checkbutton(actions, text="", variable=self.hide_done, command=self.refresh,
-                                         bg="#e8f1f4")
-        self.hide_check.pack(side="left", padx=10)
-        self.delete_button = tk.Button(actions, text="", command=self.delete_selected, cursor="hand2")
-        self.delete_button.pack(side="left", padx=14, pady=6)
-        self.refresh_button = tk.Button(actions, text="", command=self.refresh, cursor="hand2")
-        self.refresh_button.pack(side="right", padx=12)
+                                         bg="#e8f1f4", font=self.SMALL)
+        self.hide_check.pack(side="left", padx=6)
+        self.delete_button = small_button("delete", self.delete_selected)
+        self.refresh_button = tk.Button(actions, text="", command=self.refresh, cursor="hand2", font=self.SMALL,
+                                        padx=4, pady=1)
+        self.refresh_button.pack(side="right", padx=8)
         body = tk.Frame(self.frame, bg="white")
         body.pack(fill="both", expand=True)
         style = ttk.Style()

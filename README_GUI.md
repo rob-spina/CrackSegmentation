@@ -34,13 +34,13 @@ packaging/
 
 ## Novità 2.5.0: righe completate, in corso e Open photo
 
-Nella tabella **Issues** le righe già corrette si possono segnare: selezionale e premi **Mark as done** (o fai doppio
-clic su una riga). Diventano verdi con un ✓ nella nuova colonna `status` del file (`done`); **Mark as in progress** (o
-Maiuscolo + doppio clic) la colora di arancione (`in progress`) mentre stai correggendo quella foto; **Mark as to do**
-toglie qualsiasi segno e **Hide done rows** mostra solo ciò che resta da fare. In alto il conteggio indica quanti problemi sono fatti. Il
+Nella tabella **Issues** le righe già corrette si possono segnare: selezionale e premi **✓ Done** (o fai doppio
+clic su una riga). Diventano verdi con un ✓ nella nuova colonna `status` del file (`done`); **◐ In progress** (o
+Maiuscolo + doppio clic) la colora di arancione (`in progress`) mentre stai correggendo quella foto; **↺ To do**
+toglie qualsiasi segno e **Hide done** mostra solo ciò che resta da fare. In alto il conteggio indica quanti problemi sono fatti. Il
 segno resta anche se la foto viene risalvata con la stessa categoria.
 
-Il pulsante **▶ Open photo**, in alto nella tabella, la chiude e apre subito la foto della riga selezionata, con in
+Il pulsante **▶ Open photo**, primo pulsante della barra sotto il titolo, la chiude e apre subito la foto della riga selezionata, con in
 coda le altre foto dello stesso edificio (ognuna nella modalità che le serve, come Filter by building > All).
 
 ## Novità 2.4.0: Issue log

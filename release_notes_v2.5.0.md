@@ -3,9 +3,9 @@
 ### What's new in 2.5.0
 
 #### Done and in-progress marks in the issue table
-The rows of the issue table (**Issues** button) that have already been fixed can now be marked: select them and press **Mark as done**, or double-click a row. They turn green with a ✓ in the new **status** column (written as `done` in `segmentation_issues.csv`). **Mark as in progress**, or Shift + double-click, turns a row orange (`in progress`) while that photo is being fixed. **Mark as to do** takes any mark off, and **Hide done rows** shows only what is still to do. The header counts how many problems are in progress and done. A done mark stays when the photo is saved again with the same category. Lists written by 2.4.0 are read as they are (status empty).
+The rows of the issue table (**Issues** button) that have already been fixed can now be marked: select them and press **✓ Done**, or double-click a row. They turn green with a ✓ in the new **status** column (written as `done` in `segmentation_issues.csv`). **◐ In progress**, or Shift + double-click, turns a row orange (`in progress`) while that photo is being fixed. **↺ To do** takes any mark off, and **Hide done** shows only what is still to do. The header counts how many problems are in progress and done. A done mark stays when the photo is saved again with the same category. Lists written by 2.4.0 are read as they are (status empty).
 #### Open photo
-The new **Open photo** button at the top of the issue table closes the table and puts the photo of the selected row on screen at once, with the other photos of its building in the queue, each in the mode it needs (as Filter by building > All). If the photo on screen has changes not saved yet, the app asks first. A photo no longer in `Images` (moved to a set or excluded) cannot be opened, and the app says so.
+The new **▶ Open photo** button (first on the bar under the title of the issue table) closes the table and puts the photo of the selected row on screen at once, with the other photos of its building in the queue, each in the mode it needs (as Filter by building > All). If the photo on screen has changes not saved yet, the app asks first. A photo no longer in `Images` (moved to a set or excluded) cannot be opened, and the app says so.
 
 ### Model weights
 
