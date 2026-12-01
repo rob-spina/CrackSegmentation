@@ -32,6 +32,17 @@ packaging/
 
 **149 test in totale**, tutti verdi.
 
+## Novità 2.6.0: filtro nella tabella Issues
+
+Nella tabella **Issues** c'è un nuovo pulsante **▾ Filter** (barra sotto il titolo): apre una barra per vedere solo alcune
+righe, per **categoria**, **gruppo** (il tag `__BLDGnnn` della foto; le foto senza tag stanno sotto *(nessun gruppo)*),
+**problema** (un pezzo di testo, cercato nel problema in inglese e in italiano), **modalità**, **destinazione** e **stato**.
+I filtri si sommano; ogni casella offre *All* (Tutti) e i valori presenti nell'elenco. Il pulsante mostra quanti filtri sono
+attivi (**▾ Filter (2)**) anche a barra chiusa, la riga sotto la tabella dice quante righe si vedono e **Clear filter**
+(Azzera filtro) mostra di nuovo tutto. Funziona insieme a Hide done, ai segni (Done, In progress, To do), a Delete rows e a
+Open photo, e con la bandiera italiana. I conteggi in alto restano quelli di tutto l'elenco e il file
+`segmentation_issues.csv` non cambia.
+
 ## Novità 2.5.1: correzione
 
 Nella tabella Issues il pulsante Open photo era tagliato. Ora l'intestazione contiene solo titolo, bandierine e Close;

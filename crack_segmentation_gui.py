@@ -31,7 +31,10 @@ from issue_log import (ISSUE_LOG_CODE, ISSUE_LOG_VIEW_CODE, ISSUE_CATEGORIES, OT
                        DESTINATION_KEYS, HEADINGS as ISSUE_HEADINGS, display_row as issue_display_row,
                        problem_text, read_issues, delete_issue_rows, is_done as issue_is_done,
                        is_in_progress as issue_is_in_progress, set_row_status as set_issue_row_status,
-                       DONE as ISSUE_DONE, IN_PROGRESS as ISSUE_IN_PROGRESS, ISSUE_OPEN_CODE)
+                       DONE as ISSUE_DONE, IN_PROGRESS as ISSUE_IN_PROGRESS, ISSUE_OPEN_CODE,
+                       FILTER_FIELDS as ISSUE_FILTER_FIELDS, NO_GROUP as ISSUE_NO_GROUP, TODO as ISSUE_TODO,
+                       NO_DESTINATION as ISSUE_NO_DESTINATION, filter_rows as issue_filter_rows,
+                       filter_choices as issue_filter_choices)
 from leonardo_link import LEONARDO_CODE, FIELDS as LEONARDO_FIELDS, save_settings as save_leonardo_settings
 from building_groups import GROUP_PHOTOS_CODE, progress_text as group_progress_text
 from review_flags import review_key, REVIEW_CODE, REVIEW_BY_DATE_CODE, REVIEW_FILTER_ONLY, REVIEW_FILTER_OTHERS, REVIEW_FILTER_ALL
@@ -772,6 +775,12 @@ class IssueLogPanel:
                "in_progress": "{n} row(s) marked as in progress.",
                "hint": "Double-click = done / to do, Shift + double-click = in progress, right-click = copy and more",
                "refresh": "\u21BB Refresh",
+               "filter": "\u25BE Filter", "filter_n": "\u25BE Filter ({n})", "f_clear": "Clear filter",
+               "f_category": "Category", "f_group": "Group", "f_problem": "Problem contains", "f_mode": "Mode",
+               "f_destination": "Destination", "f_status": "Status", "f_all": "All",
+               "f_nogroup": "(no group)", "f_nodest": "none",
+               "f_to_do": "to do", "f_in_progress": "in progress", "f_done": "done",
+               "filtered": "Filter on: {shown} of {total} row(s) shown.",
                "summary": "{rows} problem(s) on {photos} photo(s), {progress} in progress, {done} done   |   issue log {state}",
                "on": "on", "off": "off (Issue log button, left sidebar)", "empty": "No problem logged yet: {path}",
                "select": "Select one or more rows first (Ctrl/Shift + click for several).",
@@ -790,6 +799,12 @@ class IssueLogPanel:
                "in_progress": "{n} righe segnate in corso.",
                "hint": "Doppio clic = fatta / da fare, Maiuscolo + doppio clic = in corso, tasto destro = copia e altro",
                "refresh": "\u21BB Aggiorna",
+               "filter": "\u25BE Filtro", "filter_n": "\u25BE Filtro ({n})", "f_clear": "Azzera filtro",
+               "f_category": "Categoria", "f_group": "Gruppo", "f_problem": "Problema contiene", "f_mode": "Modalità",
+               "f_destination": "Destinazione", "f_status": "Stato", "f_all": "Tutti",
+               "f_nogroup": "(nessun gruppo)", "f_nodest": "nessuna",
+               "f_to_do": "da fare", "f_in_progress": "in corso", "f_done": "fatto",
+               "filtered": "Filtro attivo: {shown} righe su {total}.",
                "summary": "{rows} problemi su {photos} foto, {progress} in corso, {done} fatti   |   issue log {state}",
                "on": "attivo", "off": "spento (pulsante Issue log, barra sinistra)",
                "empty": "Nessun problema registrato: {path}",
@@ -816,6 +831,7 @@ class IssueLogPanel:
         self.summary.pack(fill="x", ipady=2)
         actions = tk.Frame(self.frame, bg="#e8f1f4")
         actions.pack(fill="x")
+        self._actions_bar = actions
 
         def small_button(key, command):
             button = tk.Button(actions, text="", command=command, cursor="hand2", font=self.SMALL, padx=4, pady=1)
@@ -834,6 +850,8 @@ class IssueLogPanel:
         self.hide_check = tk.Checkbutton(actions, text="", variable=self.hide_done, command=self.refresh,
                                          bg="#e8f1f4", font=self.SMALL)
         self.hide_check.pack(side="left", padx=6)
+        # v2.6.0: the filter bar (category, group, problem, mode, destination, status) opens under this button.
+        self.filter_button = small_button("filter", self.toggle_filter_bar)
         self.delete_button = small_button("delete", self.delete_selected)
         self.refresh_button = tk.Button(actions, text="", command=self.refresh, cursor="hand2", font=self.SMALL,
                                         padx=4, pady=1)
@@ -886,6 +904,10 @@ class IssueLogPanel:
         self._status_of = {}   # tree item -> status
         self._image_of = {}    # tree item -> photo name (v2.5.0 Open photo)
         self._shown_of = {}    # tree item -> the row as shown, problem not wrapped (v2.5.1)
+        self._criteria = {}    # v2.6.0 filter: field -> wanted value ('' = any)
+        self._filter_values = {}   # v2.6.0 filter: field -> {text in the box: value}
+        self._filter_open = False
+        self._build_filter_bar()
         self._apply_texts()
 
     def t(self, key, **kw):
@@ -901,8 +923,101 @@ class IssueLogPanel:
         self.progress_button.configure(text=self.t("progress"))
         self.hide_check.configure(text=self.t("hide"))
         self.refresh_button.configure(text=self.t("refresh"))
+        self.filter_clear_button.configure(text=self.t("f_clear"))
+        for field, label in self._filter_labels.items():
+            label.configure(text=self.t("f_" + field))
+        self._update_filter_button()
         for col in DISPLAY_FIELDS:
             self.tree.heading(col, text=ISSUE_HEADINGS[self.language][col])
+
+    FILTER_BG = "#f1f5f9"
+
+    def _build_filter_bar(self):
+        """v2.6.0: a bar with a box for each filter (three per line); it is shown by the Filter button."""
+        self.filter_bar = tk.Frame(self.frame, bg=self.FILTER_BG)
+        self._filter_labels, self._filter_boxes = {}, {}
+        for k, field in enumerate(ISSUE_FILTER_FIELDS):
+            cell = tk.Frame(self.filter_bar, bg=self.FILTER_BG)
+            cell.grid(row=k // 3, column=k % 3, sticky="ew", padx=6, pady=2)
+            label = tk.Label(cell, text="", bg=self.FILTER_BG, fg=self.INK, anchor="w", font=self.SMALL)
+            label.pack(anchor="w")
+            if field == "problem":
+                box = tk.Entry(cell, width=18, font=self.SMALL)
+                box.bind("<KeyRelease>", lambda e: self._on_filter_changed())
+            else:
+                box = ttk.Combobox(cell, values=[], state="readonly", width=18)
+                box.bind("<<ComboboxSelected>>", lambda e: self._on_filter_changed())
+            box.pack(fill="x")
+            self._filter_labels[field], self._filter_boxes[field] = label, box
+        for column in range(3):
+            self.filter_bar.grid_columnconfigure(column, weight=1)
+        self.filter_clear_button = tk.Button(self.filter_bar, text="", command=self.clear_filter, cursor="hand2",
+                                             font=self.SMALL, padx=4, pady=1)
+        self.filter_clear_button.grid(row=0, column=3, rowspan=2, padx=8)
+
+    def toggle_filter_bar(self):
+        """v2.6.0 [Filter]: shows or hides the filter bar (the filter stays on while the bar is hidden)."""
+        self._filter_open = not self._filter_open
+        if self._filter_open:
+            self.filter_bar.pack(fill="x", after=self._actions_bar)
+        else:
+            self.filter_bar.pack_forget()
+        return self._filter_open
+
+    def active_filters(self):
+        return {f: v for f, v in self._criteria.items() if v}
+
+    def _update_filter_button(self):
+        n = len(self.active_filters())
+        self.filter_button.configure(text=self.t("filter_n", n=n) if n else self.t("filter"))
+
+    def _filter_label(self, field, value):
+        """How a value is written in the box of its filter (in the language of the table)."""
+        if field == "group" and value == ISSUE_NO_GROUP:
+            return self.t("f_nogroup")
+        if field == "destination" and value == ISSUE_NO_DESTINATION:
+            return self.t("f_nodest")
+        if field == "status":
+            return self.t("f_" + value.replace(" ", "_"))
+        return value
+
+    def _update_filter_choices(self, rows):
+        """The boxes offer 'All' and the values found in the whole list; a value that is gone is dropped."""
+        choices = issue_filter_choices(rows)
+        all_text = self.t("f_all")
+        for field, values in choices.items():
+            if field == "status":   # always the three, in the order of the work
+                values = [ISSUE_TODO, ISSUE_IN_PROGRESS, ISSUE_DONE]
+            pairs = {all_text: ""}
+            for value in values:
+                pairs[self._filter_label(field, value)] = value
+            self._filter_values[field] = pairs
+            if self._criteria.get(field) not in pairs.values():
+                self._criteria[field] = ""
+            box = self._filter_boxes[field]
+            box.configure(values=list(pairs))
+            box.set(next(text for text, value in pairs.items() if value == self._criteria.get(field, "")))
+
+    def _read_filter_boxes(self):
+        for field, box in self._filter_boxes.items():
+            if field == "problem":
+                self._criteria[field] = box.get().strip()
+            else:
+                self._criteria[field] = self._filter_values.get(field, {}).get(box.get(), "")
+
+    def _on_filter_changed(self):
+        self._read_filter_boxes()
+        self.refresh()
+
+    def clear_filter(self):
+        """v2.6.0: every filter back to 'All'."""
+        self._criteria = {}
+        for field, box in self._filter_boxes.items():
+            if field == "problem":
+                box.delete(0, "end")
+            else:
+                box.set(self.t("f_all"))
+        self.refresh()
 
     def _pick_language(self, lang):
         if hasattr(self.app, "set_doc_language"):
@@ -928,7 +1043,9 @@ class IssueLogPanel:
         rows = read_issues(path)
         self._done_of, self._status_of, self._image_of, self._shown_of = {}, {}, {}, {}
         hide = bool(self.hide_done.get())
-        shown_rows = [r for r in rows if not (hide and issue_is_done(r))]
+        self._update_filter_choices(rows)
+        filtered = issue_filter_rows(rows, self._criteria)   # v2.6.0
+        shown_rows = [r for r in filtered if not (hide and issue_is_done(r))]
         # v2.5.1: a long problem goes on 2-3 lines inside its row (all rows get the height of the tallest one).
         chars = self._problem_chars()
         wrapped = {}
@@ -958,7 +1075,13 @@ class IssueLogPanel:
         self.summary.configure(text=self.t("summary", rows=len(rows), photos=photos,
                                            progress=sum(issue_is_in_progress(r) for r in rows),
                                            done=sum(issue_is_done(r) for r in rows), state=state))
-        self.status.configure(text=self.t("hint") if rows else self.t("empty", path=path))
+        self._update_filter_button()
+        if not rows:
+            self.status.configure(text=self.t("empty", path=path))
+        elif self.active_filters():
+            self.status.configure(text=self.t("filtered", shown=len(shown_rows), total=len(rows)))
+        else:
+            self.status.configure(text=self.t("hint"))
         self._show_detail()
 
     MAX_LINES = 3

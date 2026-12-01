@@ -22,6 +22,9 @@ cracks ... -- and writes them to '<data folder>/segmentation_issues.csv', one ro
   - problem_it: the problem in Italian (v2.5.1), shown with the Italian flag; empty = the standard description is
     translated and the note is shown as it was written.
 
+v2.6.0: the table can be filtered (filter_rows) by category, group (building tag __BLDGnnn), problem (text),
+mode, destination and status.
+
 Saving the same photo again shows its categories already ticked: the photo's rows are replaced by the new choice
 (untick everything to take the photo off the list). "Skip" leaves the list as it is. The table can be shown over
 the image from the menu bar (Issues > Show segmentation issues), like the user manual.
@@ -126,6 +129,61 @@ def set_row_status(path, numbers, status):
 def set_status(path, numbers, done=True):
     """v2.5.0: marks the rows whose N is in numbers as done (or back to do). Returns how many changed."""
     return set_row_status(path, numbers, DONE if done else "")
+
+
+# v2.6.0: filter of the issue table.
+FILTER_FIELDS = ("category", "group", "problem", "mode", "destination", "status")
+NO_GROUP = "none"   # photos without a building tag
+TODO = "to do"      # status of a row with no mark
+_BLDG = re.compile(r"__BLDG(\d+)", re.IGNORECASE)
+
+
+def group_of(row):
+    """The building group of a row: 'BLDG024' from the tag __BLDG024 of the photo name, NO_GROUP without a tag."""
+    match = _BLDG.search(row.get("image") or "")
+    return f"BLDG{int(match.group(1)):03d}" if match else NO_GROUP
+
+
+def status_of(row):
+    """'done', 'in progress' or 'to do' (the file keeps an empty status for to do)."""
+    return (row.get("status") or "").strip() or TODO
+
+
+def field_value(row, field):
+    """The value of a row for one of FILTER_FIELDS (the problem is the English text and the Italian one)."""
+    if field == "group":
+        return group_of(row)
+    if field == "status":
+        return status_of(row)
+    if field == "problem":
+        return f"{row.get('problem', '')}\n{row.get('problem_it', '')}"
+    return (row.get(field) or "").strip()
+
+
+def filter_choices(rows):
+    """For each of FILTER_FIELDS except 'problem' (free text), the values found in rows, sorted."""
+    choices = {}
+    for field in FILTER_FIELDS:
+        if field != "problem":
+            choices[field] = sorted({field_value(r, field) for r in rows})
+    return choices
+
+
+def filter_rows(rows, criteria):
+    """The rows that satisfy every non-empty criterion (field -> value). 'problem' matches as a case-insensitive
+    piece of text; the other fields must be equal."""
+    active = {f: str(v).strip() for f, v in (criteria or {}).items() if f in FILTER_FIELDS and str(v).strip()}
+    kept = []
+    for r in rows:
+        ok = True
+        for field, wanted in active.items():
+            have = field_value(r, field)
+            if (wanted.lower() not in have.lower()) if field == "problem" else (have != wanted):
+                ok = False
+                break
+        if ok:
+            kept.append(r)
+    return kept
 
 
 def issue_log_path(data_dir):
