@@ -768,6 +768,7 @@ class IssueLogPanel:
                "m_copy": "Copy row(s)", "m_copy_header": "Copy row(s) with column names",
                "m_copy_name": "Copy image name(s)", "copied": "{n} row(s) copied: paste them with Ctrl/Cmd+V.",
                "copied_names": "{n} image name(s) copied.",
+               "m_copy_problem": "Copy problem", "copied_problems": "{n} problem(s) copied.",
                "done": "\u2713 Done", "todo": "\u21BA To do", "hide": "Hide done",
                "progress": "\u25D0 In progress",
                "need": "Select one or more rows first (Ctrl/Shift + click for several).",
@@ -792,6 +793,7 @@ class IssueLogPanel:
                "m_copy": "Copia riga/e", "m_copy_header": "Copia riga/e con i nomi delle colonne",
                "m_copy_name": "Copia nome/i immagine", "copied": "{n} righe copiate: incollale con Ctrl/Cmd+V.",
                "copied_names": "{n} nomi di immagine copiati.",
+               "m_copy_problem": "Copia problema", "copied_problems": "{n} problemi copiati.",
                "done": "\u2713 Fatta", "todo": "\u21BA Da fare", "hide": "Nascondi fatte",
                "progress": "\u25D0 In corso",
                "need": "Seleziona prima una o più righe (Ctrl/Shift + clic per più righe).",
@@ -1227,10 +1229,23 @@ class IssueLogPanel:
         self.status.configure(text=self.t("copied_names", n=len(text.splitlines())))
         return text
 
+    def copy_problems(self):
+        """v2.6.0: copies the whole problem (not the wrapped one) of the selected rows, in the language shown,
+        one per line."""
+        items = [i for i in self.tree.selection() if i in self._number_of]
+        if not items:
+            self.status.configure(text=self.t("need"))
+            return ""
+        text = "\n".join(str((self._shown_of.get(i) or {}).get("problem", "")) for i in items)
+        self._to_clipboard(text)
+        self.status.configure(text=self.t("copied_problems", n=len(items)))
+        return text
+
     def _row_menu(self):
         menu = tk.Menu(self.frame, tearoff=0)
         menu.add_command(label=self.t("m_copy"), command=self.copy_selected)
         menu.add_command(label=self.t("m_copy_header"), command=lambda: self.copy_selected(header=True))
+        menu.add_command(label=self.t("m_copy_problem"), command=self.copy_problems)
         menu.add_command(label=self.t("m_copy_name"), command=self.copy_image_names)
         menu.add_separator()
         menu.add_command(label=self.t("open"), command=self.open_selected)

@@ -4494,7 +4494,7 @@ class CrackSegmentation(IgnoreRegionsMixin, AutoIgnoreMixin, InspectionToolsMixi
             elif self.cfg.current_tool == 'detachment':
                 self._handle_detachment_tool_mouse(event, x, y)
             elif self.cfg.current_tool == 'ignore':
-                self._handle_ignore_tool_mouse(event, x, y)
+                self._handle_ignore_tool_mouse(event, x, y, flags)
 
         except Exception as e:
             print(f"[MOUSE EXCEPTION] Error: {e}", file=sys.stderr)

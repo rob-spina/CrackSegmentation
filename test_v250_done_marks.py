@@ -340,7 +340,9 @@ class TestItalianProblemAndCopy(unittest.TestCase):
     def test_right_click_menu(self):
         panel = self._panel()
         labels = [label for kind, label, _ in panel._row_menu().items if kind == "command"]
-        self.assertEqual(labels[:3], ["Copy row(s)", "Copy row(s) with column names", "Copy image name(s)"])
+        # v2.6.0: "Copy problem" sits between the row copies and the image names.
+        self.assertEqual(labels[:4], ["Copy row(s)", "Copy row(s) with column names", "Copy problem",
+                                      "Copy image name(s)"])
         self.assertIn("\u25B6 Open photo", labels)
         class E:   # noqa: E701 -- a click event
             x_root = y_root = y = 5

@@ -3,7 +3,9 @@ v1.0.7 ignore regions mixed into CrackSegmentation (smart_segmentation.py).
 [I] (or the "Ignore region" sidebar button) opens a small options dialog, then selects the tool:
   - Rectangle / Square: two clicks (opposite corners); each side ticked in the dialog is pushed onto that photo edge.
   - Polygon: click the corners, close with [Y] (corners near a photo edge snap onto it).
-Click inside a saved region (with nothing in progress) to delete it; drag a corner (or a rectangle side) to reshape it. Occluders: safety nets, scaffolding, cables, vegetation.
+Click inside a saved region (with nothing in progress) to delete it; drag a corner (or a rectangle side) to reshape it.
+v2.6.0: a click on the outline of a region (not on a corner) adds a point there and lets you drag it at once, so every region
+can be given any shape; on a rectangle / square (whose sides already move) hold Shift. [U] undoes it. Occluders: safety nets, scaffolding, cables, vegetation.
 Saved in the JSON with label "ignore" and exported as <photo>-ignore_mask.png (255 = exclude from loss and metrics).
 """
 import time
@@ -17,6 +19,7 @@ IGNORE_FILL_BGR = (70, 70, 70)       # dark grey glass
 IGNORE_FILL_ALPHA = 0.45
 IGNORE_HATCH_SPACING_PX = 16         # window pixels between hatch lines
 IGNORE_HANDLE_WIN_PX = 12            # grab distance (window pixels) for a corner or a rectangle side
+IGNORE_INSERT_WIN_PX = 10            # v2.6.0: a click this close (window pixels) to an outline adds a point there
 IGNORE_EDGE_SNAP_WIN_PX = 15         # a polygon corner this close to a photo edge (window pixels) snaps onto it
 
 IGNORE_SHAPES = ("rectangle", "square", "polygon")
@@ -77,7 +80,8 @@ class IgnoreRegionsMixin:
             edges = [e for e in IGNORE_EDGES if opts["edges"][e]]
             reach = f", extended to the {'/'.join(edges)} edge(s)" if edges else ""
             how = f"click two opposite corners of the {opts['shape']}{reach}"
-        return f" [MODE] IGNORE tool: {how}. Click inside a saved region to delete it. [C] back to cracks."
+        return (f" [MODE] IGNORE tool: {how}. Click inside a saved region to delete it; click its outline to add a point "
+                f"and drag it (Shift on a rectangle). [C] back to cracks.")
 
     # --- rectangle / square -----------------------------------------------------------
 
@@ -153,13 +157,18 @@ class IgnoreRegionsMixin:
         self.cfg.temp_path = list(self.cfg.temp_nodes)
         self.refresh_zoom_viewport()
 
-    def _ignore_tool_click(self, x, y):
+    def _ignore_tool_click(self, x, y, flags=0):
         real_x, real_y = self.transform_window_to_real_coords(x, y)
-        # Grabbing/deleting only while nothing is in progress, so corners can still be placed over an existing region.
-        if not self.cfg.temp_nodes and self._start_ignore_drag(x, y):
-            return
-        if not self.cfg.temp_nodes and self._delete_ignore_at(real_x, real_y):
-            return
+        # Grabbing/adding/deleting only while nothing is in progress, so corners can still be placed over an existing region.
+        if not self.cfg.temp_nodes:
+            shift = bool(flags & cv2.EVENT_FLAG_SHIFTKEY)
+            # v2.6.0: with Shift the sides of a rectangle give a new point too (a plain click on them moves the side).
+            if self._start_ignore_drag(x, y, sides=not shift):
+                return
+            if self._start_ignore_point(x, y, rectangles=shift):
+                return
+            if self._delete_ignore_at(real_x, real_y):
+                return
         if self._ignore_options()["shape"] == "polygon":
             self._add_ignore_node(real_x, real_y)
         else:
@@ -176,9 +185,9 @@ class IgnoreRegionsMixin:
             self.cfg.temp_path = list(self.cfg.temp_nodes) + [self._snap_to_photo_edges(real_x, real_y)]
             self.refresh_zoom_viewport()
 
-    def _handle_ignore_tool_mouse(self, event, x, y):
+    def _handle_ignore_tool_mouse(self, event, x, y, flags=0):
         if event == cv2.EVENT_LBUTTONDOWN:
-            self._ignore_tool_click(x, y)
+            self._ignore_tool_click(x, y, flags)
         elif event == cv2.EVENT_MOUSEMOVE:
             if self._ignore_drag_state() is not None:
                 self._drag_ignore_handle(x, y)
@@ -203,7 +212,7 @@ class IgnoreRegionsMixin:
     def _ignore_drag_state(self):
         return getattr(self.cfg, "ignore_drag", None)
 
-    def _find_ignore_handle(self, x, y):
+    def _find_ignore_handle(self, x, y, sides=True):
         """(region, kind, key) of the corner or rectangle side under window point (x, y), most recent region first.
         kind 'vertex' -> key = corner index (polygon) or ('l'|'r', 't'|'b') (rectangle); kind 'side' -> 'l'|'r'|'t'|'b'."""
         tol = IGNORE_HANDLE_WIN_PX
@@ -220,7 +229,7 @@ class IgnoreRegionsMixin:
                     l, t, r, b = self._rect_bounds(path)
                     px, py = path[i]
                     return region, 'vertex', ('l' if px == l else 'r', 't' if py == t else 'b')
-            if is_rect:
+            if is_rect and sides:
                 side = self._rect_side_under(win, x, y, tol)
                 if side is not None:
                     return region, 'side', side
@@ -248,13 +257,61 @@ class IgnoreRegionsMixin:
                 return 'b'
         return None
 
-    def _start_ignore_drag(self, x, y):
-        """Press on a corner/side: starts reshaping that region. Returns True if one was grabbed."""
-        hit = self._find_ignore_handle(x, y)
+    def _start_ignore_drag(self, x, y, sides=True):
+        """Press on a corner/side: starts reshaping that region. Returns True if one was grabbed.
+        sides=False: the sides of a rectangle are not grabbed (Shift + click adds a point there instead)."""
+        hit = self._find_ignore_handle(x, y, sides)
         if hit is None:
             return False
         region, kind, key = hit
         self.cfg.ignore_drag = {"region": region, "kind": kind, "key": key, "old_path": list(region['path'])}
+        return True
+
+    def _find_ignore_outline_point(self, x, y, rectangles=False):
+        """v2.6.0: (region, index, point) for the outline point under window point (x, y): 'point' is the nearest point
+        of the outline in photo coordinates, 'index' the place of the new corner in the region's path. Most recent region
+        first; axis-aligned rectangles only when rectangles=True. None when no outline is within IGNORE_INSERT_WIN_PX."""
+        tol = float(IGNORE_INSERT_WIN_PX)
+        for region in reversed(self.cfg.saved_ignores):
+            path = region.get('path') or []
+            if len(path) < 3 or (self._is_axis_rectangle(path) and not rectangles):
+                continue
+            win = self._ignore_polygon_window_pts(path).astype(np.float64)
+            best = None
+            for i in range(len(win)):
+                a, b = win[i], win[(i + 1) % len(win)]
+                ab = b - a
+                length2 = float(ab @ ab)
+                if length2 <= 0:
+                    continue
+                t = float(((np.array([x, y], dtype=np.float64) - a) @ ab) / length2)
+                if not 0.0 < t < 1.0:
+                    continue
+                dist = float(np.hypot(*(a + t * ab - np.array([x, y]))))
+                if dist <= tol and (best is None or dist < best[0]):
+                    best = (dist, i, t)
+            if best is not None:
+                _, i, t = best
+                p, q = path[i], path[(i + 1) % len(path)]
+                point = (int(round(p[0] + t * (q[0] - p[0]))), int(round(p[1] + t * (q[1] - p[1]))))
+                if point != (int(p[0]), int(p[1])) and point != (int(q[0]), int(q[1])):
+                    return region, i + 1, point
+        return None
+
+    def _start_ignore_point(self, x, y, rectangles=False):
+        """v2.6.0: press on an outline: adds a corner there and starts dragging it (release keeps it; [U] undoes the
+        whole edit). A rectangle becomes a free polygon. Returns True if a point was added."""
+        hit = self._find_ignore_outline_point(x, y, rectangles)
+        if hit is None:
+            return False
+        region, index, point = hit
+        old_path = list(region['path'])
+        path = list(old_path)
+        path.insert(index, point)
+        region['path'] = path
+        self.cfg.ignore_drag = {"region": region, "kind": "vertex", "key": index, "old_path": old_path}
+        print(" [IGNORE] Point added: drag it to reshape the region ([U] to undo).")
+        self.refresh_zoom_viewport()
         return True
 
     def _drag_ignore_handle(self, x, y):

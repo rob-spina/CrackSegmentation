@@ -43,6 +43,14 @@ attivi (**▾ Filter (2)**) anche a barra chiusa, la riga sotto la tabella dice 
 Open photo, e con la bandiera italiana. I conteggi in alto restano quelli di tutto l'elenco e il file
 `segmentation_issues.csv` non cambia.
 
+Con il **tasto destro** sulla tabella c'è anche **Copia problema**: copia il testo completo del problema (non quello
+andato a capo) delle righe selezionate, nella lingua mostrata, una per riga.
+
+Nello strumento **Ignore region** (tasto **I**) un clic sul **contorno** di una regione già salvata, lontano da un angolo,
+aggiunge un punto lì e lo si trascina subito: così qualsiasi regione può prendere la forma e l'estensione volute. Su un
+rettangolo o un quadrato, i cui lati si spostano già con un clic normale, il punto si aggiunge con **Maiuscolo + clic**.
+**U** annulla insieme l'aggiunta del punto e lo spostamento; un clic dentro la regione, lontano dal contorno, la cancella ancora.
+
 ## Novità 2.5.1: correzione
 
 Nella tabella Issues il pulsante Open photo era tagliato. Ora l'intestazione contiene solo titolo, bandierine e Close;

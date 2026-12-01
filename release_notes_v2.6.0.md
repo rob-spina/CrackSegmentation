@@ -11,6 +11,8 @@
   - **Status** (to do, in progress, done).
 
   The filters combine (a row must satisfy all of them). Every box lists *All* and the values found in the issue log. The button shows how many filters are on (**▾ Filter (2)**) even when the bar is closed, the line under the table says how many rows are shown, **Clear filter** shows everything again. The filter works together with **Hide done**, with the marks (Done, In progress, To do), Delete rows and Open photo, and with the Italian flag (*Filtro*, *Categoria*, *Gruppo*, *Problema contiene*, *Modalità*, *Destinazione*, *Stato*). The counts in the header stay those of the whole list; the file `segmentation_issues.csv` is not changed.
+- **Issue table: Copy problem.** The right-click menu has a new **Copy problem** entry (*Copia problema* in Italian): it copies the whole problem of the selected rows (not the wrapped text shown in the cell), in the language shown, one per line.
+- **Ignore regions: add points on the outline.** With the Ignore tool, a click on the outline of a saved region (not on a corner) adds a point there and you can drag it right away, so every region can be given any shape or extent. On a rectangle or square, whose sides already move on a plain click, hold **Shift** to add the point (it then becomes a free polygon). **U** undoes the added point together with its move; **R** redoes it. A click well inside a region still deletes it, a corner still drags as before.
 
 Nothing else changes from 2.5.1: see the [2.5.1 notes](https://github.com/rob-spina/CrackSegmentation/releases/tag/v2.5.1).
 
