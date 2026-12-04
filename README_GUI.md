@@ -32,6 +32,18 @@ packaging/
 
 **149 test in totale**, tutti verdi.
 
+## Novità 2.7.0: Go to image con il nome della foto
+
+Nella finestra di **⌖ Go to image**, sotto l'elenco a 10 alla volta, c'è una casella dove si scrive o si incolla il nome di
+una foto (anche un percorso intero, con o senza estensione, maiuscole e minuscole indifferenti) e accanto un menu a tendina:
+**Not segmented** (la foto non ha ancora il JSON) oppure **Already segmented** (ha un JSON in `JSON files`; il menu parte
+da questa voce se sei in Mode 2). **Go** (o Invio) apre la foto, in Mode 1 o in Mode 2 secondo il menu, con in coda le foto
+dello stesso edificio, come **Open photo** della tabella Issues; se la foto sul video ha modifiche non salvate chiede cosa
+fare. Se la casella è vuota vale ancora la scelta dall'elenco, First e Last. Se la foto non è in `Images` (spostata in un
+set, cancellata, nome diverso), se non è del tipo indicato dal menu (per non aprire in Mode 1 una foto che ha già un JSON)
+o se il nome corrisponde a più foto, la finestra spiega il perché e resta aperta. Da terminale, scrivere il nome al posto
+del numero; segue la domanda se è già segmentata.
+
 ## Novità 2.6.0: filtro nella tabella Issues
 
 Nella tabella **Issues** c'è un nuovo pulsante **▾ Filter** (barra sotto il titolo): apre una barra per vedere solo alcune

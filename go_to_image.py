@@ -5,12 +5,44 @@ without saving (like Previous / Next Image). The chosen image is picked from a l
 time: choosing the 10th name of a page shows the next 10, choosing the 1st one of a page (after the first)
 shows the previous 10; buttons page back and forth as well. The paging lives in PagedChooser so the GUI
 dialog and the terminal fallback behave the same.
+
+v2.7.0: the window also has a box where the name of a photo is typed or pasted, with a menu next to it saying whether
+that photo is already segmented (it has a JSON in 'JSON files') or not. [Go] opens it, in Mode 2 or Mode 1, with the
+photos of its building around it, exactly as [Open photo] of the issue table does. A photo that is not in 'Images'
+(moved to a set, deleted), that is not the kind the menu says, or whose name matches several photos, is not opened and
+the window says why.
 """
 import os
+
+from config import IMAGES_DIR_NAME
 
 
 GO_TO_IMAGE_CODE = 29
 PAGE_SIZE = 10
+# v2.7.0: the menu next to the name box (index 1 = the photo already has a JSON).
+NAME_KIND_LABELS = ("Not segmented", "Already segmented")
+PHOTO_EXTENSIONS = (".jpg", ".jpeg", ".png", ".bmp", ".tiff")
+NAME_MARK = "name"   # first item of the tuple a chooser returns for a named photo
+
+
+def resolve_photo_name(names, text):
+    """v2.7.0: the photo a typed or pasted text means, among the file names of 'Images'. The text may be a whole path, in
+    quotes, with or without the extension, in any letter case. Returns ('ok', name), ('none', None), ('many', [names])
+    or ('empty', None)."""
+    typed = os.path.basename(str(text or "").strip().strip("\"'").replace("\\", "/")).strip()
+    if not typed:
+        return "empty", None
+    lower = typed.lower()
+    exact = [n for n in names if n.lower() == lower]
+    if len(exact) == 1:
+        return "ok", exact[0]
+    if len(exact) > 1:
+        return "many", exact
+    stem = os.path.splitext(lower)[0] if lower.endswith(PHOTO_EXTENSIONS) else lower
+    by_stem = [n for n in names if os.path.splitext(n)[0].lower() == stem]
+    if len(by_stem) == 1:
+        return "ok", by_stem[0]
+    return ("many", by_stem) if by_stem else ("none", None)
 
 
 class PagedChooser:
@@ -83,12 +115,55 @@ class GoToImageMixin:
             answer = input(f"Go to image: f = first, l = last, or a number 1-{len(names)} [ENTER = cancel]: ")
         except EOFError:
             return None
-        answer = answer.strip().lower()
-        if answer in ("f", "first"):
+        answer = answer.strip()
+        if answer.lower() in ("f", "first"):
             return 0
-        if answer in ("l", "last"):
+        if answer.lower() in ("l", "last"):
             return len(names) - 1
-        return int(answer) - 1 if answer.isdigit() and 1 <= int(answer) <= len(names) else None
+        if answer.isdigit():
+            return int(answer) - 1 if 1 <= int(answer) <= len(names) else None
+        if not answer:
+            return None
+        # v2.7.0: anything else is the name of a photo; one more question says if it is already segmented.
+        try:
+            kind = input("Is it already segmented (has a JSON)? [y/N]: ").strip().lower()
+        except EOFError:
+            return None
+        return (NAME_MARK, answer, kind in ("y", "yes", "s", "si"))
+
+    def _images_folder_names(self):
+        folder = os.path.join(str(self.cfg.SCRIPT_DIR), IMAGES_DIR_NAME)
+        if not os.path.isdir(folder):
+            return []
+        return sorted(f for f in os.listdir(folder) if f.lower().endswith(PHOTO_EXTENSIONS))
+
+    def _resolve_named_image(self, text, segmented):
+        """v2.7.0: (name, None) of the photo of 'Images' that text means and that is of the kind asked
+        (segmented = it has a JSON), or (None, why-not)."""
+        status, found = resolve_photo_name(self._images_folder_names(), text)
+        if status == "empty":
+            return None, "Type or paste the name of an image."
+        if status == "none":
+            return None, f"'{str(text).strip()}' is not in 'Images' (moved to a set, deleted, or the name is different)."
+        if status == "many":
+            return None, "Several photos match: " + ", ".join(found[:4]) + (" ..." if len(found) > 4 else "") \
+                + ". Type the whole name."
+        has_json = self._mode_for_photo(os.path.join(str(self.cfg.SCRIPT_DIR), IMAGES_DIR_NAME, found)) == "2"
+        if segmented and not has_json:
+            return None, f"{found} has no JSON in 'JSON files': it is not segmented. Choose '{NAME_KIND_LABELS[0]}'."
+        if not segmented and has_json:
+            return None, f"{found} is already segmented (it has a JSON). Choose '{NAME_KIND_LABELS[1]}'."
+        return found, None
+
+    def _go_to_named_image(self, text, segmented):
+        """v2.7.0: opens the photo named in the [Go to image] window, with its building around it (as [Open photo]
+        of the issue table). True when the queue moves to it."""
+        name, why = self._resolve_named_image(text, segmented)
+        if name is None:
+            self._notify_issue_open(why)
+            return False
+        self.request_open_issue_photo(name)
+        return self.open_issue_photo()
 
     def _handle_go_to_image_key(self):
         """Code 29 [Go to image]. True when another image was chosen: the image loop exits without saving
@@ -99,6 +174,8 @@ class GoToImageMixin:
             return False
         current = self._current_queue_index()
         target = self._choose_image_index(names, current)
+        if isinstance(target, tuple) and target and target[0] == NAME_MARK:   # v2.7.0: a photo named in the window
+            return self._go_to_named_image(target[1], target[2])
         if target is None or not (0 <= target < len(names)) or target == current:
             return False
         print(f"\n[GO TO IMAGE] Image {target + 1}/{len(names)} ({names[target]}), WITHOUT saving the current one.")

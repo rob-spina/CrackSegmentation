@@ -13,7 +13,7 @@ from PIL import Image, ImageTk
 
 from config import Config
 from smart_segmentation import CrackSegmentation
-from go_to_image import PagedChooser
+from go_to_image import PagedChooser, NAME_KIND_LABELS, NAME_MARK
 from crack_relabel import MARK_UNCERTAIN_CODE, MARK_NORMAL_CODE
 from sam_autoseg import SAM_AUTOSEG_CODE, SAM_SETTINGS_CODE
 from sam_accept import (SAM_ACCEPT_CODE, SAM_CANDIDATES_CODE, SAM_ACCEPT_ALL_CODE, SAM_OVERLAY_CODE,
@@ -2692,8 +2692,12 @@ class _GoToImageDialog:
     """v1.0.9 [Go to image]: First / Last, or an image picked from a list of 10 names at a time
     (paging as in go_to_image.PagedChooser). Go/Enter shows the picked image, Cancel/Esc does nothing."""
 
-    def __init__(self, master, names, current):
+    def __init__(self, master, names, current, check=None, segmented_default=False):
+        # v2.7.0: 'check' (text, segmented) -> (name, why-not) vets a name typed in the box before the window closes;
+        # segmented_default picks the entry of the menu next to the box (the current mode is Mode 2).
         self.result = None
+        self.check = check
+        self.segmented_default = segmented_default
         self.chooser = PagedChooser(names, current)
         self.selected = current
         self.top = tk.Toplevel(master)
@@ -2724,12 +2728,26 @@ class _GoToImageDialog:
         tk.Button(row, text="10 \u25B6", command=self._next_page).pack(side="left")
         self.page_label = tk.Label(body, fg="#6b7280")
         self.page_label.pack(anchor="w", pady=(2, 0))
+        self._build_name_row(body)
         self.combo.set(f"{current + 1}. {self.chooser.names[current]}")
         self._refresh_page_label()
         buttons = tk.Frame(body)
         buttons.pack(fill="x", pady=(12, 0))
         tk.Button(buttons, text="Cancel", command=self._cancel).pack(side="right")
         tk.Button(buttons, text="Go", command=self._go).pack(side="right", padx=(0, 6))
+
+    def _build_name_row(self, body):
+        """v2.7.0: the name of a photo typed or pasted, and whether it is already segmented."""
+        tk.Label(body, text="Or type / paste an image name:").pack(anchor="w", pady=(10, 0))
+        row = tk.Frame(body)
+        row.pack(fill="x", pady=(2, 0))
+        self.name_entry = tk.Entry(row, width=34)
+        self.name_entry.pack(side="left")
+        self.kind_combo = ttk.Combobox(row, state="readonly", width=17, values=list(NAME_KIND_LABELS))
+        self.kind_combo.pack(side="left", padx=(6, 0))
+        self.kind_combo.set(NAME_KIND_LABELS[1 if self.segmented_default else 0])
+        self.name_error = tk.Label(body, text="", fg="#b91c1c", justify="left", wraplength=440)
+        self.name_error.pack(anchor="w", pady=(2, 0))
 
     def _refresh_page_label(self):
         first, last = self.chooser.page_range()
@@ -2750,7 +2768,17 @@ class _GoToImageDialog:
         self._refresh_page_label()
 
     def _go(self):
-        self._finish(self.selected)
+        typed = self.name_entry.get().strip()
+        if not typed:
+            self._finish(self.selected)
+            return
+        # v2.7.0: a photo typed or pasted in the box wins over the list; a wrong one is explained and the window stays.
+        segmented = self.kind_combo.get() == NAME_KIND_LABELS[1]
+        name, why = self.check(typed, segmented) if self.check else (typed, None)
+        if why:
+            self.name_error.configure(text=why)
+            return
+        self._finish((NAME_MARK, name, segmented))
 
     def _finish(self, index):
         self.result = index
@@ -3373,7 +3401,8 @@ class GuiCrackSegmentation(CrackSegmentation):
         return dialog.result
 
     def _choose_image_index(self, names, current):
-        dialog = _GoToImageDialog(self._tk_root, names, current)
+        dialog = _GoToImageDialog(self._tk_root, names, current, check=self._resolve_named_image,
+                                  segmented_default=getattr(self.cfg, "modalita_scelta", "") == "2")
         self._tk_root.wait_window(dialog.top)
         return dialog.result
 
