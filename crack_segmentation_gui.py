@@ -2,6 +2,7 @@
 """
 import sys
 import os
+import re
 import textwrap
 import cv2
 import time
@@ -681,6 +682,7 @@ class InfoPanel:
         self.fields_box = tk.Frame(self.frame, bg="white")
         self.fields_box.pack(fill="x", padx=18, pady=(12, 6))
         self.field_labels = {}
+        self.copy_buttons = {}
         tk.Label(self.frame, text="Crack reliability  (% reliability, c confidence, v views confirmed / checked)",
                  bg="white", fg=self.NAVY, font=("TkDefaultFont", 11, "bold")).pack(anchor="w", padx=18, pady=(8, 2))
         body = tk.Frame(self.frame, bg="white")
@@ -722,6 +724,7 @@ class InfoPanel:
         for child in list(getattr(self.fields_box, "winfo_children", lambda: [])()):
             child.destroy()
         self.field_labels = {}
+        self.copy_buttons = {}
         for row, (name, value) in enumerate(fields):
             tk.Label(self.fields_box, text=name, bg="white", fg=self.MUTED, anchor="w",
                      font=("TkDefaultFont", 10, "bold")).grid(row=row, column=0, sticky="w", padx=(0, 18), pady=2)
@@ -729,6 +732,37 @@ class InfoPanel:
                            font=("TkDefaultFont", 11))
             lab.grid(row=row, column=1, sticky="w", pady=2)
             self.field_labels[name] = lab
+            if name and value:
+                self._copy_button(row, name, value)
+
+    def _copy_button(self, row, name, value):
+        """v2.6.1: a small square next to each field copies its value to the clipboard (a click turns it into a tick)."""
+        btn = tk.Button(self.fields_box, text="\u2750", width=2, cursor="hand2", takefocus=0,
+                        font=("TkDefaultFont", 9))
+        btn.configure(command=lambda: self.copy_value(self.copy_text(name, value), btn))
+        btn.grid(row=row, column=2, sticky="w", padx=(10, 0), pady=2)
+        self.copy_buttons[name] = btn
+
+    @staticmethod
+    def copy_text(name, value):
+        """What the square copies: the file name alone for File ('23/23 (a__BLDG014.jpg)' -> 'a__BLDG014.jpg'), else the value."""
+        if name == "File":
+            m = re.search(r"\(([^()]+)\)\s*$", value)
+            if m:
+                return m.group(1)
+        return value
+
+    def copy_value(self, value, button=None):
+        """Puts 'value' on the clipboard; True when it worked."""
+        try:
+            self.frame.clipboard_clear()
+            self.frame.clipboard_append(value)
+        except (AttributeError, tk.TclError):
+            return False
+        if button is not None:
+            button.configure(text="\u2713")
+            button.after(1200, lambda: button.winfo_exists() and button.configure(text="\u2750"))
+        return True
 
     def refresh(self, force=False):
         data = self.app.info_panel_data()

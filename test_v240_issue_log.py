@@ -256,6 +256,21 @@ class TestInfoPanel(unittest.TestCase):
         self.app._toggle_info_overlay()
         self.assertFalse(self.app._info_panel_visible)
 
+    def test_each_field_has_a_copy_button(self):
+        panel = self.app._info_panel
+        panel._set_fields((("File", "1/2 (a.jpg)"), ("Zoom", "1.0x"), ("", "No photo on screen.")))
+        self.assertEqual(sorted(panel.copy_buttons), ["File", "Zoom"], "no button for a field without a name")
+        with mock.patch.object(panel.frame, "clipboard_clear", create=True) as clear, \
+                mock.patch.object(panel.frame, "clipboard_append", create=True) as append:
+            self.assertTrue(panel.copy_value("1.0x"))
+        clear.assert_called_once()
+        append.assert_called_once_with("1.0x")
+
+    def test_file_copy_is_the_name_alone(self):
+        self.assertEqual(gm.InfoPanel.copy_text("File", "23/23 (bff4a9ff__BLDG014.jpg)"), "bff4a9ff__BLDG014.jpg")
+        self.assertEqual(gm.InfoPanel.copy_text("File", "no brackets"), "no brackets")
+        self.assertEqual(gm.InfoPanel.copy_text("Zoom", "1.0x (fit)"), "1.0x (fit)")
+
     def test_data_of_the_photo(self):
         self.app.cfg.CURRENT_IMAGE_PATH = "/x/a__BLDG005.jpg"
         self.app.cfg.queue_idle = False
