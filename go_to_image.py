@@ -22,6 +22,7 @@ PAGE_SIZE = 10
 # v2.7.0: the menu next to the name box (index 1 = the photo already has a JSON).
 NAME_KIND_LABELS = ("Not segmented", "Already segmented")
 PHOTO_EXTENSIONS = (".jpg", ".jpeg", ".png", ".bmp", ".tiff")
+OUTPUT_SUFFIXES = ("-crack_mask", "-seg")   # v2.7.1: endings of the files the program writes in 'Binary files'
 NAME_MARK = "name"   # first item of the tuple a chooser returns for a named photo
 
 
@@ -40,6 +41,14 @@ def resolve_photo_name(names, text):
         return "many", exact
     stem = os.path.splitext(lower)[0] if lower.endswith(PHOTO_EXTENSIONS) else lower
     by_stem = [n for n in names if os.path.splitext(n)[0].lower() == stem]
+    if not by_stem:
+        # v2.7.1: the name of an output file ('<photo>-seg.jpg' overlay, '<photo>-crack_mask.png' mask, both in
+        # 'Binary files') means the photo it comes from.
+        for suffix in OUTPUT_SUFFIXES:
+            if stem.endswith(suffix) and len(stem) > len(suffix):
+                stem = stem[:-len(suffix)]
+                by_stem = [n for n in names if os.path.splitext(n)[0].lower() == stem]
+                break
     if len(by_stem) == 1:
         return "ok", by_stem[0]
     return ("many", by_stem) if by_stem else ("none", None)

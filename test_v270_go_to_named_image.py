@@ -46,6 +46,15 @@ class TestResolvePhotoName(unittest.TestCase):
         self.assertEqual(gti.resolve_photo_name(self.NAMES, '  "/Users/x/Images/c.png" '), ("ok", "c.png"))
         self.assertEqual(gti.resolve_photo_name(self.NAMES, "C:\\photos\\c.png"), ("ok", "c.png"))
 
+    def test_name_of_an_output_file_means_its_photo(self):
+        # v2.7.1: the overlay / mask names (in 'Binary files') are accepted, with or without extension
+        self.assertEqual(gti.resolve_photo_name(self.NAMES, "a__BLDG005-seg.jpg"), ("ok", "a__BLDG005.jpg"))
+        self.assertEqual(gti.resolve_photo_name(self.NAMES, "A__bldg005-SEG"), ("ok", "a__BLDG005.jpg"))
+        self.assertEqual(gti.resolve_photo_name(self.NAMES, "a__BLDG005-crack_mask.png"), ("ok", "a__BLDG005.jpg"))
+        self.assertEqual(gti.resolve_photo_name(self.NAMES, "/x/Binary files/c-seg.jpg"), ("ok", "c.png"))
+        self.assertEqual(gti.resolve_photo_name(self.NAMES, "zzz-seg.jpg"), ("none", None))
+        self.assertEqual(gti.resolve_photo_name(self.NAMES, "-seg.jpg"), ("none", None))
+
     def test_several_matches(self):
         status, found = gti.resolve_photo_name(self.NAMES, "dup")
         self.assertEqual((status, found), ("many", ["dup.jpg", "dup.png"]))
