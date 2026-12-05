@@ -736,7 +736,7 @@ class InfoPanel:
                 self._copy_button(row, name, value)
 
     def _copy_button(self, row, name, value):
-        """v2.6.1: a small square next to each field copies its value to the clipboard (a click turns it into a tick)."""
+        """v2.7.0: a small square next to each field copies its value to the clipboard (a click turns it into a tick)."""
         btn = tk.Button(self.fields_box, text="\u2750", width=2, cursor="hand2", takefocus=0,
                         font=("TkDefaultFont", 9))
         btn.configure(command=lambda: self.copy_value(self.copy_text(name, value), btn))

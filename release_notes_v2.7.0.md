@@ -6,6 +6,8 @@
   - With the box empty the window works as before (First, Last, the list of 10).
   - If the photo is not in `Images` (moved to a set, deleted, or a different name), is not the kind the menu says (so a photo that already has a JSON is never opened by mistake in Mode 1), or the name fits several photos, the window says why and stays open.
   - From the terminal: type the name instead of the number; it then asks if the photo is already segmented.
+- **Photo info: copy buttons.** In the **Info** panel (J) a small square ❐ next to every field (File, Tool, Zoom, ...) copies its value to the clipboard; the square shows a ✓ for a moment. For *File* only the photo name is copied (`23/23 (a__BLDG014.jpg)` gives `a__BLDG014.jpg`).
+- **Go to image: also the name of an overlay or a mask.** Typing or pasting the name of a file the program wrote in `Binary files` (`<photo>-seg.jpg`, the overlay, or `<photo>-crack_mask.png`, the mask) now opens the photo it comes from; before, such a name was reported as not in `Images`.
 
 Nothing else changes from 2.6.0: see the [2.6.0 notes](https://github.com/rob-spina/CrackSegmentation/releases/tag/v2.6.0).
 

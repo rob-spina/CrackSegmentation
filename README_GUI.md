@@ -42,7 +42,12 @@ dello stesso edificio, come **Open photo** della tabella Issues; se la foto sul 
 fare. Se la casella è vuota vale ancora la scelta dall'elenco, First e Last. Se la foto non è in `Images` (spostata in un
 set, cancellata, nome diverso), se non è del tipo indicato dal menu (per non aprire in Mode 1 una foto che ha già un JSON)
 o se il nome corrisponde a più foto, la finestra spiega il perché e resta aperta. Da terminale, scrivere il nome al posto
-del numero; segue la domanda se è già segmentata.
+del numero; segue la domanda se è già segmentata. Anche il nome di un file scritto dal programma in `Binary files`
+(`<foto>-seg.jpg`, l'overlay, o `<foto>-crack_mask.png`, la maschera) apre la foto da cui deriva.
+
+Nel pannello **Info** (J) un piccolo quadrato ❐ accanto a ogni campo (File, Tool, Zoom, ...) copia il valore negli
+appunti e per un attimo diventa ✓. Per *File* si copia solo il nome della foto (`23/23 (a__BLDG014.jpg)` diventa
+`a__BLDG014.jpg`).
 
 ## Novità 2.6.0: filtro nella tabella Issues
 
