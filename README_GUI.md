@@ -32,6 +32,14 @@ packaging/
 
 **149 test in totale**, tutti verdi.
 
+## Novità 2.12.0: Salva con nome
+
+Nel menu **File** la nuova voce **Save as (copy in another folder)** elenca i file della foto sul video: originale, binario,
+segmentato, uncertain, ignore. Apre la finestra di salvataggio del sistema e scrive una copia con il nome e nella cartella
+scelti; il file del programma resta al suo posto. La copia mantiene il formato del file (l'estensione si aggiunge se manca). Se
+la foto ha modifiche non salvate, il programma avverte che la copia sarà quella dell'ultimo salvataggio e chiede se continuare.
+Le cartelle dati (`Images`, `Binary files`, `JSON files`) sono rifiutate: lì una copia verrebbe presa per un'altra foto o maschera.
+
 ## Novità 2.11.0: aprire un file della foto nella canvas
 
 Nel pannello **Info** (J), accanto a **⇄ Path**, il pulsante **▶ Open** mostra quel file (originale, binario, segmentato,

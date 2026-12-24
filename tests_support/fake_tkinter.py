@@ -516,6 +516,11 @@ class _filedialog:
         return _filedialog.next_paths.pop(0) if _filedialog.next_paths else ""
 
 
+    @staticmethod
+    def asksaveasfilename(title="", parent=None, **kw):
+        _filedialog.last_call = title
+        return _filedialog.next_paths.pop(0) if _filedialog.next_paths else ""
+
     next_dirs = []
 
     @staticmethod

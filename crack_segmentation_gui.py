@@ -24,7 +24,7 @@ from sam_accept import (SAM_ACCEPT_CODE, SAM_CANDIDATES_CODE, SAM_ACCEPT_ALL_COD
 from delete_image import DELETE_IMAGE_CODE
 from auto_ignore import AUTO_IGNORE_CODE
 from ignore_regions import HIDE_IGNORE_GRID_CODE
-from photo_files import PHOTO_FILE_KIND_BY_LABEL, PHOTO_FILE_LABEL_BY_KIND, PHOTO_FILE_MISSING
+from photo_files import PHOTO_FILES, PHOTO_FILE_KIND_BY_LABEL, PHOTO_FILE_LABEL_BY_KIND, PHOTO_FILE_MISSING
 from active_learning import ACTIVE_LEARNING_CODE
 from building_filter import (BUILDING_FILTER_CODE, BUILDING_FILTER_LABELLED, BUILDING_FILTER_TO_LABEL,
                              BUILDING_FILTER_ALL)
@@ -3212,6 +3212,8 @@ class GuiCrackSegmentation(CrackSegmentation):
                 if code in hidden:
                     continue
                 menu.add_command(label=label, command=lambda c=code: self._send(c))
+                if commands is _FILE_COMMANDS and code == ord('s'):
+                    self._add_save_as_menu(menu)
             menubar.add_cascade(label=group_name, menu=menu)
 
         help_menu = tk.Menu(menubar, tearoff=0)
@@ -3220,6 +3222,33 @@ class GuiCrackSegmentation(CrackSegmentation):
         menubar.add_cascade(label="\u2753 Help", menu=help_menu)
 
         self._tk_root.config(menu=menubar)
+
+    def _add_save_as_menu(self, file_menu):
+        """v2.12.0 File > Save as: a copy of one file of the photo in another folder (photo_files.py)."""
+        save_as = tk.Menu(file_menu, tearoff=0)
+        for kind, label, _ in PHOTO_FILES:
+            save_as.add_command(label=f"\U0001F4C4 {label}...", command=lambda k=kind: self.save_photo_file_as(k))
+        file_menu.add_cascade(label="\U0001F4BE Save as (copy in another folder)", menu=save_as)
+
+    def _ask_save_as_path(self, label, path):
+        name = os.path.basename(path)
+        ext = os.path.splitext(name)[1]
+        target = filedialog.asksaveasfilename(
+            title=f"Save a copy of the {label.lower()}", parent=self._tk_root, initialfile=name, defaultextension=ext,
+            initialdir=getattr(self, "_save_as_dir", None) or os.path.expanduser("~"),
+            filetypes=[(f"{ext[1:].upper()} image", f"*{ext}"), ("All files", "*")])
+        if not target:
+            return None
+        self._save_as_dir = os.path.dirname(target)   # the next copy starts from the same folder
+        return target
+
+    def _confirm_copy_of_last_save(self, label):
+        return bool(messagebox.askyesno(
+            "Crack Detector - Save as", "This photo has changes not saved yet.\n\n"
+            f"The copy of the {label.lower()} will be the one of the last save. Continue?", parent=self._tk_root))
+
+    def _notify_save_as(self, message):
+        messagebox.showinfo("Crack Detector - Save as", message, parent=self._tk_root)
 
     def _toolbar_shortcuts(self):
         """The handful of most-used actions shown as toolbar buttons; every command is always reachable from the menu bar too."""

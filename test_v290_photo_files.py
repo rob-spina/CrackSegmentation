@@ -3,7 +3,8 @@
 Headless tests for the files of the photo on the Info panel:
   2.9.0  original, binary, segmented, uncertain and ignore files, the last two only when the photo has them;
   2.10.0 [Path]: relative path by default, absolute after a press, relative again after another;
-  2.11.0 [Open]: the file on the canvas, view only, zoom and pan kept, Esc and any other command go back.
+  2.11.0 [Open]: the file on the canvas, view only, zoom and pan kept, Esc and any other command go back;
+  2.12.0 [Save as]: a copy in another folder, never in the data folders, the file itself untouched.
 
 Run with:  python3 -m unittest test_v290_photo_files -v
 """
@@ -216,6 +217,76 @@ class TestOpenOnCanvas(PhotoFilesCase):
             fh.write("not an image")
         self.assertFalse(self.app.open_photo_file("binary"))
         self.assertIsNone(self.cfg.file_view)
+
+
+class TestSaveAs(PhotoFilesCase):
+
+    def setUp(self):
+        super().setUp()
+        self.write_all()
+        self.out = os.path.join(self.dir, "copies")
+        os.makedirs(self.out)
+        self.messages = []
+        self.app._notify_save_as = self.messages.append
+        self.app.has_unsaved_changes = lambda: False
+
+    def save(self, kind, target):
+        with mock.patch.object(gm.filedialog, "next_paths", [target]):
+            return self.app.save_photo_file_as(kind)
+
+    @staticmethod
+    def content(path):
+        with open(path, "rb") as fh:
+            return fh.read()
+
+    def test_copies_every_kind(self):
+        for kind in ("original", "binary", "segmented", "uncertain", "ignore"):
+            source = self.app.photo_file_path(kind)
+            target = os.path.join(self.out, kind + os.path.splitext(source)[1])
+            self.assertEqual(self.save(kind, target), target)
+            self.assertEqual(self.content(target), self.content(source))
+        self.assertEqual(self.messages, [])
+
+    def test_the_format_is_kept(self):
+        self.assertEqual(self.save("binary", os.path.join(self.out, "mask")), os.path.join(self.out, "mask.png"))
+        self.assertEqual(self.save("binary", os.path.join(self.out, "m.jpg")), os.path.join(self.out, "m.jpg.png"))
+        self.assertEqual(self.save("original", os.path.join(self.out, "p.jpg")), os.path.join(self.out, "p.jpg"))
+
+    def test_an_added_extension_never_overwrites(self):
+        self.save("binary", os.path.join(self.out, "mask.png"))
+        before = self.content(os.path.join(self.out, "mask.png"))
+        self.assertIsNone(self.save("ignore", os.path.join(self.out, "mask")))
+        self.assertEqual(self.content(os.path.join(self.out, "mask.png")), before)
+
+    def test_not_in_the_data_folders(self):
+        before = self.content(self.photo)
+        self.assertIsNone(self.save("original", self.photo))
+        self.assertIsNone(self.save("binary", os.path.join(self.dir, "Images", "mask.png")))
+        self.assertEqual(len(self.messages), 2)
+        self.assertEqual(self.content(self.photo), before)
+        self.assertEqual(os.listdir(os.path.join(self.dir, "Images")), [NAME + ".JPG"])
+
+    def test_cancel_and_missing_file(self):
+        self.assertIsNone(self.save("binary", ""))
+        self.assertEqual(self.messages, [])
+        os.remove(self.binary("-ignore_mask.png"))
+        self.assertIsNone(self.save("ignore", os.path.join(self.out, "i.png")))
+        self.assertEqual(len(self.messages), 1)
+        self.assertEqual(os.listdir(self.out), [])
+
+    def test_unsaved_changes_are_asked_except_for_the_original(self):
+        self.app.has_unsaved_changes = lambda: True
+        with mock.patch.object(gm.messagebox, "askyesno", return_value=False) as ask:
+            self.assertIsNone(self.save("binary", os.path.join(self.out, "b.png")))
+            self.assertIsNotNone(self.save("original", os.path.join(self.out, "o.JPG")))
+        ask.assert_called_once()
+
+    def test_file_menu_entry(self):
+        file_menu = self.app._tk_root.kw["menu"].items[0][2]
+        cascades = [item for item in file_menu.items if item[0] == "cascade"]
+        self.assertEqual(len(cascades), 1)
+        self.assertIn("Save as", cascades[0][1])
+        self.assertEqual(len(cascades[0][2].items), 5)
 
 
 if __name__ == "__main__":
