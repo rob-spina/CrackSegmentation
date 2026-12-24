@@ -32,6 +32,14 @@ packaging/
 
 **149 test in totale**, tutti verdi.
 
+## Novità 2.9.0: i file della foto nel pannello Info
+
+Il pannello **Info** (J) si apre ora con i nomi dei file della foto sul video: **Original file** (prima era *File*),
+**Binary file** (`-crack_mask.png`), **Segmented file** (l'overlay `-seg`) e, solo se la foto li ha, **Uncertain file**
+(`-crack_uncertain_mask.png`) e **Ignore file** (`-ignore_mask.png`). Il quadratino accanto a ognuno ne copia il nome.
+Un file non ancora scritto da un salvataggio compare come *not saved yet*. La posizione nella coda (`3/10`), prima nella
+riga *File*, ha ora una riga sua, **Photo**.
+
 ## Novità 2.8.0: nascondere la griglia delle regioni ignore
 
 Nella barra sinistra, sezione **View** (e nel menu **View**), il nuovo pulsante **▨ Hide ignore grid** nasconde il velo grigio

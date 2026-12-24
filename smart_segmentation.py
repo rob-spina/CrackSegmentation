@@ -45,6 +45,7 @@ from crack_relabel import CrackRelabelMixin, RELABEL_TARGET_BY_CODE
 from crack_extremes import CrackExtremesMixin, CRACK_EXTREMES_CODE, CRACK_EXTREMES_KEY
 from crack_class_view import CrackClassViewMixin, HIDE_UNCERTAIN_OVERLAY_CODE, HIDE_NORMAL_OVERLAY_CODE
 from xml_reference import XmlReferenceMixin, XML_REFERENCE_CODE
+from photo_files import PhotoFilesMixin
 from crack_branch_merge import CrackBranchMergeMixin, MERGE_BRANCH_CODE
 from sam_autoseg import SamAutoSegMixin, SAM_AUTOSEG_CODE, SAM_SETTINGS_CODE
 from sam_accept import SamAcceptMixin, SAM_ACCEPT_CODE, SAM_RECOMPUTE_MAP_CODE
@@ -63,7 +64,7 @@ class CrackSegmentation(IgnoreRegionsMixin, AutoIgnoreMixin, InspectionToolsMixi
                         AutoSplitMixin, GoToImageMixin, PipelineResetMixin,
                         DatasetBrowserMixin, UncertainTraceMixin, InterruptedTraceMixin,
                         CrackLabelsMixin, WarnUncertainMixin, CrackRelabelMixin,
-                        CrackExtremesMixin, CrackClassViewMixin, XmlReferenceMixin,
+                        CrackExtremesMixin, CrackClassViewMixin, XmlReferenceMixin, PhotoFilesMixin,
                         CrackBranchMergeMixin, SamAutoSegMixin, SamAcceptMixin,
                         ReviewFlagsMixin, BuildingGroupsMixin, DeleteImageMixin, ActiveLearningMixin,
                         LeonardoLinkMixin, BuildingFilterMixin, IssueLogMixin):

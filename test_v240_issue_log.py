@@ -266,11 +266,6 @@ class TestInfoPanel(unittest.TestCase):
         clear.assert_called_once()
         append.assert_called_once_with("1.0x")
 
-    def test_file_copy_is_the_name_alone(self):
-        self.assertEqual(gm.InfoPanel.copy_text("File", "23/23 (bff4a9ff__BLDG014.jpg)"), "bff4a9ff__BLDG014.jpg")
-        self.assertEqual(gm.InfoPanel.copy_text("File", "no brackets"), "no brackets")
-        self.assertEqual(gm.InfoPanel.copy_text("Zoom", "1.0x (fit)"), "1.0x (fit)")
-
     def test_data_of_the_photo(self):
         self.app.cfg.CURRENT_IMAGE_PATH = "/x/a__BLDG005.jpg"
         self.app.cfg.queue_idle = False
@@ -280,7 +275,7 @@ class TestInfoPanel(unittest.TestCase):
                 mock.patch.object(self.app, "_crack_multiview", return_value=None):
             fields, cracks = self.app.info_panel_data()
         names = dict(fields)
-        self.assertEqual(names["File"], "1/2 (a__BLDG005.jpg)")
+        self.assertEqual(names["Photo"], "1/2")
         self.assertEqual(names["Building"], "BLDG005")
         self.assertEqual(cracks, (("1", "87", "0.61", "", ""),))
         self.app.cfg.CURRENT_IMAGE_PATH = None

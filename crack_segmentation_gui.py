@@ -2,7 +2,6 @@
 """
 import sys
 import os
-import re
 import textwrap
 import cv2
 import time
@@ -25,6 +24,7 @@ from sam_accept import (SAM_ACCEPT_CODE, SAM_CANDIDATES_CODE, SAM_ACCEPT_ALL_COD
 from delete_image import DELETE_IMAGE_CODE
 from auto_ignore import AUTO_IGNORE_CODE
 from ignore_regions import HIDE_IGNORE_GRID_CODE
+from photo_files import PHOTO_FILE_MISSING
 from active_learning import ACTIVE_LEARNING_CODE
 from building_filter import (BUILDING_FILTER_CODE, BUILDING_FILTER_LABELLED, BUILDING_FILTER_TO_LABEL,
                              BUILDING_FILTER_ALL)
@@ -664,7 +664,7 @@ class DatasetBrowserPanel:
 
 
 class InfoPanel:
-    """v2.4.0 [Info] (J): the data of the photo on screen -- file, tool, zoom, crack length, detachment area,
+    """v2.4.0 [Info] (J): the data of the photo on screen -- its files (v2.9.0), tool, zoom, crack length, detachment area,
     building, elements and the reliability of every crack -- on a white panel in place of the photo, between the
     two sidebars (before 2.4.0 a dark glass drawn over the photo). The crack report keeps its glass on the photo."""
 
@@ -733,25 +733,16 @@ class InfoPanel:
                            font=("TkDefaultFont", 11))
             lab.grid(row=row, column=1, sticky="w", pady=2)
             self.field_labels[name] = lab
-            if name and value:
+            if name and value and value != PHOTO_FILE_MISSING:
                 self._copy_button(row, name, value)
 
     def _copy_button(self, row, name, value):
         """v2.7.0: a small square next to each field copies its value to the clipboard (a click turns it into a tick)."""
         btn = tk.Button(self.fields_box, text="\u2750", width=2, cursor="hand2", takefocus=0,
                         font=("TkDefaultFont", 9))
-        btn.configure(command=lambda: self.copy_value(self.copy_text(name, value), btn))
+        btn.configure(command=lambda: self.copy_value(value, btn))
         btn.grid(row=row, column=2, sticky="w", padx=(10, 0), pady=2)
         self.copy_buttons[name] = btn
-
-    @staticmethod
-    def copy_text(name, value):
-        """What the square copies: the file name alone for File ('23/23 (a__BLDG014.jpg)' -> 'a__BLDG014.jpg'), else the value."""
-        if name == "File":
-            m = re.search(r"\(([^()]+)\)\s*$", value)
-            if m:
-                return m.group(1)
-        return value
 
     def copy_value(self, value, button=None):
         """Puts 'value' on the clipboard; True when it worked."""
@@ -3793,6 +3784,11 @@ class GuiCrackSegmentation(CrackSegmentation):
         self._info_panel_visible = True
         print(" [INFO] Photo info shown (Info again or Close brings the photo back).")
 
+    def _info_file_fields(self):
+        """v2.9.0: (label, name) of the original, binary, segmented, uncertain and ignore files of the photo."""
+        return tuple((label, os.path.basename(path) if path else PHOTO_FILE_MISSING)
+                     for _, label, path in self.photo_files())
+
     def info_panel_data(self):
         """((name, value) fields, [(crack, reliability, confidence, views, uncertain)]) of the photo on screen."""
         status, metrics = getattr(self, "_info_texts", (None, None))
@@ -3800,7 +3796,10 @@ class GuiCrackSegmentation(CrackSegmentation):
             return ((("", "No photo on screen."),), ())
         filename = os.path.basename(self.cfg.CURRENT_IMAGE_PATH)
         building, _ = self._resolve_building_hud_text(filename, self._compute_total_hud_elements())
-        fields = tuple(InfoPanel.split_fields(status, metrics, building))
+        fields = self._info_file_fields() + tuple(
+            # v2.9.0: the name is on the 'Original file' line, FILE keeps only the position in the queue.
+            ("Photo", value.split(" (", 1)[0]) if name == "File" else (name, value)
+            for name, value in InfoPanel.split_fields(status, metrics, building))
         cracks = []
         for i, f in enumerate(self.cfg.saved_cracks, start=1):
             if not f.get("active", True) or not self._crack_shown(f):
