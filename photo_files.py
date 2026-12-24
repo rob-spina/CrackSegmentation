@@ -2,6 +2,7 @@
 v2.9.0 files of the photo on screen, mixed into CrackSegmentation (smart_segmentation.py) and listed on the [Info] panel:
 the original photo ('Images') and what the last save wrote in 'Binary files' -- binary mask (-crack_mask.png), segmented
 overlay (-seg), uncertain mask (-crack_uncertain_mask.png) and ignore mask (-ignore_mask.png).
+v2.10.0: shown as a path relative to the data folder; [Path] on the panel switches a file to its absolute path and back.
 """
 import os
 
@@ -35,6 +36,15 @@ class PhotoFilesMixin:
             name = f"{base}{suffix}{ext if kind == 'segmented' else '.png'}"
             path = os.path.join(str(self.cfg.SCRIPT_DIR), self.cfg.folder_seg_img, name)
         return os.path.abspath(path) if os.path.isfile(path) else None
+
+    def photo_file_shown_path(self, path, absolute=False):
+        """v2.10.0: a file as the Info panel shows it: relative to the data folder, or absolute."""
+        if absolute:
+            return path
+        try:
+            return os.path.relpath(path, os.path.abspath(str(self.cfg.SCRIPT_DIR)))
+        except ValueError:   # Windows: another drive
+            return path
 
     def photo_files(self):
         """[(kind, label, path)] for the Info panel: path is None for a binary / segmented file not saved yet; the

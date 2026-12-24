@@ -24,7 +24,7 @@ from sam_accept import (SAM_ACCEPT_CODE, SAM_CANDIDATES_CODE, SAM_ACCEPT_ALL_COD
 from delete_image import DELETE_IMAGE_CODE
 from auto_ignore import AUTO_IGNORE_CODE
 from ignore_regions import HIDE_IGNORE_GRID_CODE
-from photo_files import PHOTO_FILE_MISSING
+from photo_files import PHOTO_FILE_KIND_BY_LABEL, PHOTO_FILE_MISSING
 from active_learning import ACTIVE_LEARNING_CODE
 from building_filter import (BUILDING_FILTER_CODE, BUILDING_FILTER_LABELLED, BUILDING_FILTER_TO_LABEL,
                              BUILDING_FILTER_ALL)
@@ -682,8 +682,12 @@ class InfoPanel:
                   cursor="hand2").pack(side="right", padx=12, pady=6)
         self.fields_box = tk.Frame(self.frame, bg="white")
         self.fields_box.pack(fill="x", padx=18, pady=(12, 6))
+        self.fields_box.bind("<Configure>", lambda e: self._wrap_values(e.width))
         self.field_labels = {}
         self.copy_buttons = {}
+        self.path_buttons = {}
+        self.absolute_paths = set()   # v2.10.0: kinds of file shown with their absolute path
+        self._wrap = 420
         tk.Label(self.frame, text="Crack reliability  (% reliability, c confidence, v views confirmed / checked)",
                  bg="white", fg=self.NAVY, font=("TkDefaultFont", 11, "bold")).pack(anchor="w", padx=18, pady=(8, 2))
         body = tk.Frame(self.frame, bg="white")
@@ -726,21 +730,55 @@ class InfoPanel:
             child.destroy()
         self.field_labels = {}
         self.copy_buttons = {}
+        self.path_buttons = {}
         for row, (name, value) in enumerate(fields):
+            kind = PHOTO_FILE_KIND_BY_LABEL.get(name) if value != PHOTO_FILE_MISSING else None
+            if kind in self.absolute_paths:
+                value = self.app.photo_file_path(kind) or value
             tk.Label(self.fields_box, text=name, bg="white", fg=self.MUTED, anchor="w",
                      font=("TkDefaultFont", 10, "bold")).grid(row=row, column=0, sticky="w", padx=(0, 18), pady=2)
-            lab = tk.Label(self.fields_box, text=value, bg="white", fg=self.INK, anchor="w",
-                           font=("TkDefaultFont", 11))
+            lab = tk.Label(self.fields_box, text=value, bg="white", fg=self.INK, anchor="w", justify="left",
+                           wraplength=self._wrap, font=("TkDefaultFont", 11))
             lab.grid(row=row, column=1, sticky="w", pady=2)
             self.field_labels[name] = lab
             if name and value and value != PHOTO_FILE_MISSING:
-                self._copy_button(row, name, value)
+                self._copy_button(row, name)
+            if kind:
+                self._path_button(row, name, kind)
 
-    def _copy_button(self, row, name, value):
+    BUTTONS_WIDTH = 330   # room kept for the names and the buttons: a longer path goes on two or more lines
+
+    def _wrap_values(self, width):
+        """v2.10.0: long paths wrap, so the buttons next to them never leave the window."""
+        wrap = max(200, int(width) - self.BUTTONS_WIDTH)
+        if wrap != self._wrap:
+            self._wrap = wrap
+            for lab in self.field_labels.values():
+                lab.configure(wraplength=wrap)
+
+    def _path_button(self, row, name, kind):
+        """v2.10.0 [Path]: switches the line between the relative path (default) and the absolute one."""
+        btn = tk.Button(self.fields_box, text="\u21C4 Path", cursor="hand2", takefocus=0, font=("TkDefaultFont", 9),
+                        command=lambda: self.toggle_path(name, kind))
+        btn.grid(row=row, column=3, sticky="w", padx=(6, 0), pady=2)
+        self.path_buttons[name] = btn
+
+    def toggle_path(self, name, kind):
+        """Absolute path of that file; again = relative path. The square copies the one on screen."""
+        path = self.app.photo_file_path(kind)
+        if path is None:   # deleted or renamed since the panel was drawn
+            self.refresh(force=True)
+            return
+        self.absolute_paths ^= {kind}
+        shown = self.app.photo_file_shown_path(path, absolute=kind in self.absolute_paths)
+        self.field_labels[name].configure(text=shown)
+
+    def _copy_button(self, row, name):
         """v2.7.0: a small square next to each field copies its value to the clipboard (a click turns it into a tick)."""
         btn = tk.Button(self.fields_box, text="\u2750", width=2, cursor="hand2", takefocus=0,
                         font=("TkDefaultFont", 9))
-        btn.configure(command=lambda: self.copy_value(value, btn))
+        label = self.field_labels[name]
+        btn.configure(command=lambda: self.copy_value(label.cget("text"), btn))
         btn.grid(row=row, column=2, sticky="w", padx=(10, 0), pady=2)
         self.copy_buttons[name] = btn
 
@@ -3785,8 +3823,8 @@ class GuiCrackSegmentation(CrackSegmentation):
         print(" [INFO] Photo info shown (Info again or Close brings the photo back).")
 
     def _info_file_fields(self):
-        """v2.9.0: (label, name) of the original, binary, segmented, uncertain and ignore files of the photo."""
-        return tuple((label, os.path.basename(path) if path else PHOTO_FILE_MISSING)
+        """v2.9.0: (label, relative path) of the original, binary, segmented, uncertain and ignore files of the photo."""
+        return tuple((label, self.photo_file_shown_path(path) if path else PHOTO_FILE_MISSING)
                      for _, label, path in self.photo_files())
 
     def info_panel_data(self):

@@ -32,6 +32,13 @@ packaging/
 
 **149 test in totale**, tutti verdi.
 
+## Novità 2.10.0: percorso dei file nel pannello Info
+
+Nel pannello **Info** (J) i file della foto compaiono con il percorso relativo alla cartella dati
+(`Binary files/<foto>-crack_mask.png`). Accanto al quadratino il nuovo pulsante **⇄ Path** mostra il percorso assoluto di quel
+file; premuto di nuovo, torna a quello relativo. Il quadratino ❐ copia il percorso così come si vede, relativo o assoluto.
+I percorsi lunghi vanno a capo, così i pulsanti restano nella finestra.
+
 ## Novità 2.9.0: i file della foto nel pannello Info
 
 Il pannello **Info** (J) si apre ora con i nomi dei file della foto sul video: **Original file** (prima era *File*),

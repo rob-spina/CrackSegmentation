@@ -1,7 +1,8 @@
 """test_v290_photo_files.py
 
 Headless tests for the files of the photo on the Info panel:
-  2.9.0  original, binary, segmented, uncertain and ignore files, the last two only when the photo has them.
+  2.9.0  original, binary, segmented, uncertain and ignore files, the last two only when the photo has them;
+  2.10.0 [Path]: relative path by default, absolute after a press, relative again after another.
 
 Run with:  python3 -m unittest test_v290_photo_files -v
 """
@@ -10,6 +11,7 @@ import shutil
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 import cv2
 import numpy as np
@@ -90,6 +92,51 @@ class TestInfoFiles(PhotoFilesCase):
         self.app._info_panel.refresh(force=True)
         self.assertIn("Original file", self.app._info_panel.copy_buttons)
         self.assertNotIn("Binary file", self.app._info_panel.copy_buttons)
+
+
+class TestPathButton(PhotoFilesCase):
+
+    def setUp(self):
+        super().setUp()
+        self.write_all()
+        self.panel = self.app._info_panel
+        self.panel.refresh(force=True)
+
+    def shown(self, name):
+        return self.panel.field_labels[name].cget("text")
+
+    def test_relative_by_default(self):
+        self.assertEqual(self.shown("Original file"), os.path.join("Images", NAME + ".JPG"))
+        self.assertEqual(self.shown("Ignore file"), os.path.join("Binary files", NAME + "-ignore_mask.png"))
+        self.assertEqual(list(self.panel.path_buttons), ALL_LABELS, "only the files have the button")
+
+    def test_absolute_then_relative_again(self):
+        relative = self.shown("Binary file")
+        self.panel.path_buttons["Binary file"].command()
+        self.assertEqual(self.shown("Binary file"), self.binary("-crack_mask.png"))
+        self.assertEqual(self.shown("Original file"), os.path.join("Images", NAME + ".JPG"), "one line at a time")
+        self.panel.refresh(force=True)
+        self.assertEqual(self.shown("Binary file"), self.binary("-crack_mask.png"), "kept when the panel is redrawn")
+        self.panel.path_buttons["Binary file"].command()
+        self.assertEqual(self.shown("Binary file"), relative)
+
+    def test_the_square_copies_the_path_on_screen(self):
+        copied = []
+        with mock.patch.object(self.panel, "copy_value", side_effect=lambda value, button=None: copied.append(value)):
+            self.panel.copy_buttons["Segmented file"].kw["command"]()
+            self.panel.toggle_path("Segmented file", "segmented")
+            self.panel.copy_buttons["Segmented file"].kw["command"]()
+        self.assertEqual(copied, [os.path.join("Binary files", NAME + "-seg.JPG"), self.binary("-seg.JPG")])
+
+    def test_no_button_for_a_file_not_saved(self):
+        os.remove(self.binary("-crack_mask.png"))
+        self.panel.refresh(force=True)
+        self.assertNotIn("Binary file", self.panel.path_buttons)
+
+    def test_file_gone_after_the_panel_was_drawn(self):
+        os.remove(self.binary("-seg.JPG"))
+        self.panel.toggle_path("Segmented file", "segmented")
+        self.assertEqual(self.shown("Segmented file"), PHOTO_FILE_MISSING)
 
 
 if __name__ == "__main__":
