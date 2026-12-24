@@ -24,6 +24,7 @@ from sam_accept import (SAM_ACCEPT_CODE, SAM_CANDIDATES_CODE, SAM_ACCEPT_ALL_COD
                         SAM_THRESHOLD_UP_CODE, SAM_RECOMPUTE_MAP_CODE, SAM_CUT_CODE)
 from delete_image import DELETE_IMAGE_CODE
 from auto_ignore import AUTO_IGNORE_CODE
+from ignore_regions import HIDE_IGNORE_GRID_CODE
 from active_learning import ACTIVE_LEARNING_CODE
 from building_filter import (BUILDING_FILTER_CODE, BUILDING_FILTER_LABELLED, BUILDING_FILTER_TO_LABEL,
                              BUILDING_FILTER_ALL)
@@ -1415,6 +1416,8 @@ _LEFT_SIDEBAR_SECTIONS = [
         # v1.4.0: hide the fill of one class only (codes 130 / 131, crack_class_view.py); [N] hides both.
         ("\U0001F7E5", "Hide uncertain overlay", "", 130),
         ("\U0001F7E6", "Hide normal overlay", "", 131),
+        # v2.8.0: the photo under the ignore regions, their outline stays (code 167, ignore_regions.py).
+        ("\u25A8", "Hide ignore grid", "", HIDE_IGNORE_GRID_CODE),
         # v1.5.0: damage regions of 'XML files/<photo>.xml' as a tracing guide (code 133, xml_reference.py).
         ("\U0001F7E8", "XML reference", "", 133),
         ("\U0001F4CD", "Toggle markers", "Space", ord(' ')),
@@ -1498,6 +1501,7 @@ _SIDEBAR_TOGGLE_STATES = {
     12: lambda cfg: cfg.warn_uncertain_mode,
     130: lambda cfg: not cfg.show_uncertain_overlay,
     131: lambda cfg: not cfg.show_normal_overlay,
+    HIDE_IGNORE_GRID_CODE: lambda cfg: not cfg.show_ignore_grid,
     132: lambda cfg: cfg.crack_extremes_state["active"],
     133: lambda cfg: cfg.show_xml_reference,
     MERGE_BRANCH_CODE: lambda cfg: cfg.crack_branch_merge_state["active"],
@@ -2933,6 +2937,7 @@ _VIEW_COMMANDS = [
     ("\U0001F535 Toggle blue crack overlay\tN", ord('n')),
     ("\U0001F7E5 Hide / show uncertain (red) crack overlay", 130),
     ("\U0001F7E6 Hide / show normal (blue) crack overlay", 131),
+    ("\u25A8 Hide / show the grid of the ignore regions (the outline stays)", HIDE_IGNORE_GRID_CODE),
     ("\U0001F7E8 Show / hide XML reference regions", 133),
     ("\u2139 Toggle Info (file/length/building status)\tJ", ord('j')),
     ("\U0001F515 Hide on-screen messages\t.", ord('.')),

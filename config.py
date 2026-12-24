@@ -557,6 +557,8 @@ class Config:
         class, independent of [N] (which hides both)."""
         self.show_uncertain_overlay = True
         self.show_normal_overlay = True
+        # v2.8.0 [Hide ignore grid] (code 167, ignore_regions.py): grey glass and hatching of the ignore regions.
+        self.show_ignore_grid = True
 
     def _init_xml_reference_state(self):
         """v1.5.0 [XML reference] (code 133, xml_reference.py): damage regions of 'XML files/<photo>.xml' drawn as a

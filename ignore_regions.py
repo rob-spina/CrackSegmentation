@@ -6,6 +6,8 @@ v1.0.7 ignore regions mixed into CrackSegmentation (smart_segmentation.py).
 Click inside a saved region (with nothing in progress) to delete it; drag a corner (or a rectangle side) to reshape it.
 v2.6.0: a click on the outline of a region (not on a corner) adds a point there and lets you drag it at once, so every region
 can be given any shape; on a rectangle / square (whose sides already move) hold Shift. [U] undoes it. Occluders: safety nets, scaffolding, cables, vegetation.
+v2.8.0 [Hide ignore grid] (left sidebar View section, View menu, code 167): hides the grey glass and the hatching of every
+region, so the photo under it can be seen; the outline stays (a click inside still deletes the region). On screen only.
 Saved in the JSON with label "ignore" and exported as <photo>-ignore_mask.png (255 = exclude from loss and metrics).
 """
 import time
@@ -13,6 +15,8 @@ import time
 import cv2
 import numpy as np
 
+
+HIDE_IGNORE_GRID_CODE = 167
 
 IGNORE_OUTLINE_BGR = (255, 0, 255)   # magenta outline and corner markers
 IGNORE_FILL_BGR = (70, 70, 70)       # dark grey glass
@@ -497,12 +501,20 @@ class IgnoreRegionsMixin:
             cv2.line(blended, (c, 0), (c + h, h), IGNORE_OUTLINE_BGR, 1, cv2.LINE_AA)
         win_out[area == 255] = blended[area == 255]
 
+    def _toggle_ignore_grid(self):
+        """Code 167 [Hide ignore grid]: hides / shows the glass and hatching of the regions; their outline stays."""
+        self.cfg.show_ignore_grid = not self.cfg.show_ignore_grid
+        state = "visible" if self.cfg.show_ignore_grid else "hidden (the outline stays)"
+        print(f" [IGNORE GRID] Grid of the ignore regions is now {state}.")
+        self.refresh_zoom_viewport()
+
     def _draw_ignore_regions(self, win_out, marker_dim):
-        """Saved regions (always visible, like the detachment fill) plus the polygon being clicked out."""
+        """Saved regions (outline always visible, grid unless [Hide ignore grid] is on) plus the polygon being clicked out."""
         polys = [self._ignore_polygon_window_pts(r['path']) for r in self.cfg.saved_ignores
                  if r.get('active', True) and len(r.get('path', [])) >= 3]
         if polys:
-            self._paint_hatched_glass(win_out, polys)
+            if self.cfg.show_ignore_grid:
+                self._paint_hatched_glass(win_out, polys)
             cv2.polylines(win_out, polys, True, IGNORE_OUTLINE_BGR, 2)
             if self.cfg.current_tool == 'ignore' and self.cfg.show_markers:
                 self._draw_ignore_handles(win_out, polys)

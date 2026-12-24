@@ -423,7 +423,7 @@
     <div class="intro">
       L&rsquo;applicazione supporta l&rsquo;annotazione manuale e semi-automatica di fessure e distacchi di materiale su fotografie di facciate di edifici, trasformando le immagini di sopralluogo in dati di addestramento strutturati e precisi al pixel per modelli di riconoscimento automatico dei danni. Sviluppata nell&rsquo;ambito del <b>Work Package 3 del progetto ECHO&#8209;TWIN presso l&rsquo;INAF</b>, sostiene la costruzione di modelli digital twin per il monitoraggio strutturale &mdash; producendo i dataset annotati con cui si adattano modelli di segmentazione deep learning alle immagini di facciata acquisite da drone.
     </div>
-    <div class="meta-line">Versione 2.7.0</div>
+    <div class="meta-line">Versione 2.8.0</div>
   </div>
 
   <div class="features">
@@ -529,9 +529,9 @@
   <div class="install-head install-linux">Linux <span class="tag">.deb</span></div>
   <div class="install-body">
     <p style="margin-top:0;">Sulle distribuzioni basate su Debian/Ubuntu, installare il pacchetto da terminale:</p>
-    <div class="code-block">sudo apt install ./cracksegmentation_2.7.0_amd64.deb</div>
+    <div class="code-block">sudo apt install ./cracksegmentation_2.8.0_amd64.deb</div>
     <p>In alternativa:</p>
-    <div class="code-block">sudo dpkg -i ./cracksegmentation_2.7.0_amd64.deb
+    <div class="code-block">sudo dpkg -i ./cracksegmentation_2.8.0_amd64.deb
 sudo apt-get install -f</div>
     <p>Dopo l&rsquo;installazione, avviare lo strumento scrivendo <span class="code">cracksegmentation</span> in un terminale, oppure cercare <b>Crack Segmentation</b> nel menu Applicazioni del desktop.</p>
     <div class="note">Il pacchetto non &egrave; firmato, quindi il sistema pu&ograve; avvisare che si installa software da una fonte sconosciuta &mdash; &egrave; normale per un pacchetto costruito in proprio, senza un repository firmato GPG.</div>
@@ -623,6 +623,7 @@ sudo apt-get install -f</div>
 <tr><td>Crack Labels</td><td>Barra laterale</td><td>Quando &egrave; attivo, fermando il cursore sul numero o sulla linea di una fessura compare una finestrella con lunghezza, larghezza, affidabilit&agrave;, confidenza, viste e stato; sparisce quando il cursore si allontana.</td></tr>
 <tr><td>Show Cracks by Number</td><td>Barra laterale</td><td>Scrivere i numeri separati da <span class="code">;</span> (es. 3;7;12) per mostrare solo quelle fessure; vuoto = tutte. Solo a schermo: i file conservano tutte le fessure.</td></tr>
 <tr><td>Hide Uncertain / Normal Overlay</td><td>Barra laterale</td><td>Nasconde solo il riempimento rosso delle fessure incerte, o solo quello blu delle normali (<span class="key">N</span> li nasconde entrambi). Solo a schermo.</td></tr>
+<tr><td>Hide Ignore Grid</td><td>Barra laterale</td><td><i>Dalla 2.8.0</i>: nasconde il velo grigio e il tratteggio delle regioni ignore, per vedere la foto sotto; il contorno resta. Solo a schermo.</td></tr>
 <tr><td>Fullscreen / HUD Size</td><td><span class="key">F</span> / <span class="key">H</span></td><td>Schermo intero s&igrave;/no; testo a schermo grande s&igrave;/no.</td></tr>
 </table>
 

@@ -32,6 +32,13 @@ packaging/
 
 **149 test in totale**, tutti verdi.
 
+## Novità 2.8.0: nascondere la griglia delle regioni ignore
+
+Nella barra sinistra, sezione **View** (e nel menu **View**), il nuovo pulsante **▨ Hide ignore grid** nasconde il velo grigio
+e il tratteggio disegnati sopra le regioni ignore, così si vede la foto che c'è sotto. Il contorno magenta resta, per sapere
+dove sono le regioni (un clic dentro, con lo strumento Ignore region, le cancella ancora). Un altro clic rimostra la griglia.
+Vale solo a schermo: regioni, JSON e `<foto>-ignore_mask.png` non cambiano, e lo strumento in uso resta attivo.
+
 ## Novità 2.7.0: Go to image con il nome della foto
 
 Nella finestra di **⌖ Go to image**, sotto l'elenco a 10 alla volta, c'è una casella dove si scrive o si incolla il nome di

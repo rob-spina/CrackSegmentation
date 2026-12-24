@@ -20,7 +20,7 @@ from skimage.morphology import skeletonize
 
 from config import (Config, resolve_script_dir, migrate_legacy_folders,
                     IMAGES_DIR_NAME, JSON_DIR_NAME, BINARY_DIR_NAME)
-from ignore_regions import IgnoreRegionsMixin
+from ignore_regions import IgnoreRegionsMixin, HIDE_IGNORE_GRID_CODE
 from auto_ignore import AutoIgnoreMixin, AUTO_IGNORE_CODE
 from inspection_tools import InspectionToolsMixin
 from route_options import AlternativeRoutesMixin, ALT_ROUTE_CODE
@@ -5995,6 +5995,9 @@ class CrackSegmentation(IgnoreRegionsMixin, AutoIgnoreMixin, InspectionToolsMixi
 
         elif key_clean == HIDE_NORMAL_OVERLAY_CODE:   # v1.4.0: hide only the blue (normal) fill
             self._toggle_normal_overlay()
+
+        elif key_clean == HIDE_IGNORE_GRID_CODE:   # v2.8.0: hide the glass and hatching of the ignore regions
+            self._toggle_ignore_grid()
 
         elif key_clean == XML_REFERENCE_CODE:   # v1.5.0: XML damage regions as a tracing guide
             self._toggle_xml_reference()
