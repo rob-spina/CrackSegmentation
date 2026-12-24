@@ -44,7 +44,8 @@ class _Widget:
     def pack(self, **kw): return self
     def pack_forget(self): return self
     def pack_propagate(self, *a, **kw): return self
-    def grid(self, **kw): return self
+    def grid(self, **kw): self.gridded = True; return self
+    def grid_remove(self): self.gridded = False
     def grid_rowconfigure(self, *a, **kw): return self
     def grid_columnconfigure(self, *a, **kw): return self
     def config(self, **kw): self.kw.update(kw); return self

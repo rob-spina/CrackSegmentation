@@ -46,6 +46,7 @@ from crack_extremes import CrackExtremesMixin, CRACK_EXTREMES_CODE, CRACK_EXTREM
 from crack_class_view import CrackClassViewMixin, HIDE_UNCERTAIN_OVERLAY_CODE, HIDE_NORMAL_OVERLAY_CODE
 from xml_reference import XmlReferenceMixin, XML_REFERENCE_CODE
 from photo_files import PhotoFilesMixin
+from file_view import FileViewMixin
 from crack_branch_merge import CrackBranchMergeMixin, MERGE_BRANCH_CODE
 from sam_autoseg import SamAutoSegMixin, SAM_AUTOSEG_CODE, SAM_SETTINGS_CODE
 from sam_accept import SamAcceptMixin, SAM_ACCEPT_CODE, SAM_RECOMPUTE_MAP_CODE
@@ -64,7 +65,7 @@ class CrackSegmentation(IgnoreRegionsMixin, AutoIgnoreMixin, InspectionToolsMixi
                         AutoSplitMixin, GoToImageMixin, PipelineResetMixin,
                         DatasetBrowserMixin, UncertainTraceMixin, InterruptedTraceMixin,
                         CrackLabelsMixin, WarnUncertainMixin, CrackRelabelMixin,
-                        CrackExtremesMixin, CrackClassViewMixin, XmlReferenceMixin, PhotoFilesMixin,
+                        CrackExtremesMixin, CrackClassViewMixin, XmlReferenceMixin, PhotoFilesMixin, FileViewMixin,
                         CrackBranchMergeMixin, SamAutoSegMixin, SamAcceptMixin,
                         ReviewFlagsMixin, BuildingGroupsMixin, DeleteImageMixin, ActiveLearningMixin,
                         LeonardoLinkMixin, BuildingFilterMixin, IssueLogMixin):
@@ -4415,6 +4416,8 @@ class CrackSegmentation(IgnoreRegionsMixin, AutoIgnoreMixin, InspectionToolsMixi
         try:
             if self.cfg.queue_idle:
                 return  # no photo on screen
+            if self.cfg.file_view is not None:
+                return  # v2.11.0: a file is on the canvas, view only
             if self.cfg.show_help_menu:
                 self._handle_help_scrollbar_mouse(event, x, y)
                 return
@@ -5710,6 +5713,8 @@ class CrackSegmentation(IgnoreRegionsMixin, AutoIgnoreMixin, InspectionToolsMixi
         """Builds and downsamples current crop frame pushing overlay
         indicators onto the view matrix."""
         try:
+            if self._render_file_view():   # v2.11.0 [Open] of the Info panel
+                return
             win_out = self._build_window_frame()
             self._draw_hud_stack(win_out, current_idx, total_count, show_error_banner, error_time)
             self._composite_and_display(win_out)
@@ -5909,6 +5914,9 @@ class CrackSegmentation(IgnoreRegionsMixin, AutoIgnoreMixin, InspectionToolsMixi
         """Handles a single key press, real or synthetic (from a GUI button/menu, see _pending_keys). Returns True if the caller should advance to the next image, False otherwise.
         """
         key_clean = key_raw & 0xFF
+
+        if self._handle_file_view_key(key_raw):   # v2.11.0: a file is on the canvas (view only)
+            return False
 
         if self.cfg.manual_group_entry_state["active"]:
             self._handle_manual_group_entry_keypress(key_clean)
