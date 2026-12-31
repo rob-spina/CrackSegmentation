@@ -163,7 +163,7 @@ if sys.platform == "darwin":
         bundle_identifier="local.crackseg.gui",
         info_plist={
             "NSHighResolutionCapable": "True",
-            "CFBundleShortVersionString": "2.10.0",
+            "CFBundleShortVersionString": "2.11.0",
             "NSHumanReadableCopyright": "Internal tool",
         },
     )

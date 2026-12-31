@@ -559,6 +559,8 @@ class Config:
         self.show_normal_overlay = True
         # v2.8.0 [Hide ignore grid] (code 167, ignore_regions.py): grey glass and hatching of the ignore regions.
         self.show_ignore_grid = True
+        # v2.11.0 [Open] of the Info panel (file_view.py): the file shown on the canvas instead of the photo, or None.
+        self.file_view = None
 
     def _init_xml_reference_state(self):
         """v1.5.0 [XML reference] (code 133, xml_reference.py): damage regions of 'XML files/<photo>.xml' drawn as a

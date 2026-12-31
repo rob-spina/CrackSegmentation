@@ -2,7 +2,8 @@
 
 Headless tests for the files of the photo on the Info panel:
   2.9.0  original, binary, segmented, uncertain and ignore files, the last two only when the photo has them;
-  2.10.0 [Path]: relative path by default, absolute after a press, relative again after another.
+  2.10.0 [Path]: relative path by default, absolute after a press, relative again after another;
+  2.11.0 [Open]: the file on the canvas, view only, zoom and pan kept, Esc and any other command go back.
 
 Run with:  python3 -m unittest test_v290_photo_files -v
 """
@@ -137,6 +138,84 @@ class TestPathButton(PhotoFilesCase):
         os.remove(self.binary("-seg.JPG"))
         self.panel.toggle_path("Segmented file", "segmented")
         self.assertEqual(self.shown("Segmented file"), PHOTO_FILE_MISSING)
+
+
+class TestOpenOnCanvas(PhotoFilesCase):
+
+    def setUp(self):
+        super().setUp()
+        self.write_all()
+        self.cfg = self.app.cfg
+        self.frames = []
+        self.app._display_frame = lambda window, frame: self.frames.append(frame)
+
+    def test_open_button_hides_the_panel_and_shows_the_file(self):
+        self.app._toggle_info_overlay()
+        self.app._info_panel.open_buttons["Uncertain file"].command()
+        self.assertFalse(self.app._info_panel_visible)
+        self.assertEqual(self.cfg.file_view["kind"], "uncertain")
+        self.assertTrue(self.app._canvas.file_bar.gridded)
+        self.app.render_scene(1, 1)
+        self.assertEqual(int(self.frames[-1][450, 600].mean()), 150, "the pixels of the uncertain mask")
+
+    def test_every_file_opens(self):
+        for kind, value in (("original", 100), ("binary", 50), ("segmented", 100), ("uncertain", 150), ("ignore", 200)):
+            self.assertTrue(self.app.open_photo_file(kind))
+            self.app.render_scene(1, 1)
+            self.assertAlmostEqual(int(self.frames[-1][450, 600].mean()), value, delta=2, msg=kind)
+
+    def test_the_mouse_reaches_no_tool(self):
+        self.app.open_photo_file("binary")
+        with mock.patch.object(self.app, "_update_crack_label_hover") as hover:
+            self.app.mouse_callback(cv2.EVENT_MOUSEMOVE, 10, 10, 0, None)
+            self.app.mouse_callback(cv2.EVENT_LBUTTONDOWN, 10, 10, 0, None)
+        hover.assert_not_called()
+
+    def test_zoom_and_pan_keep_the_view(self):
+        self.app.open_photo_file("binary")
+        self.cfg.zoom_center = [60, 45]
+        for key in (ord('+'), ord('+'), 3, 1):
+            self.assertFalse(self.app.process_keypress(key))
+        self.assertIsNotNone(self.cfg.file_view)
+        self.assertEqual(self.cfg.zoom_factor, 2.0)
+        self.assertGreater(self.cfg.zoom_center[0], 60)
+        self.app.process_keypress(ord('0'))
+        self.assertEqual(self.cfg.zoom_factor, 1.0)
+
+    def test_esc_goes_back_and_does_not_quit(self):
+        self.app.open_photo_file("ignore")
+        self.app.process_keypress(27)
+        self.assertIsNone(self.cfg.file_view)
+        self.assertFalse(self.app._canvas.file_bar.gridded)
+        with self.assertRaises(SystemExit):
+            self.app.process_keypress(27)
+
+    def test_closing_the_window_still_quits(self):
+        self.app.open_photo_file("ignore")
+        self.app._on_window_close()
+        with self.assertRaises(SystemExit):
+            self.app.process_keypress(self.app._pending_keys.pop())
+
+    def test_another_command_goes_back_and_runs(self):
+        self.app.open_photo_file("binary")
+        with mock.patch.object(self.app, "_handle_save_key", return_value=False) as save:
+            self.app.process_keypress(ord('S'))
+        save.assert_called_once()
+        self.assertIsNone(self.cfg.file_view)
+
+    def test_another_photo_closes_the_view(self):
+        self.app.open_photo_file("binary")
+        self.cfg.CURRENT_IMAGE_PATH = self.photo + "x"
+        self.assertFalse(self.app._render_file_view())
+        self.assertIsNone(self.cfg.file_view)
+
+    def test_missing_or_unreadable_file(self):
+        os.remove(self.binary("-ignore_mask.png"))
+        self.assertFalse(self.app.open_photo_file("ignore"))
+        with open(self.binary("-crack_mask.png"), "w") as fh:
+            fh.write("not an image")
+        self.assertFalse(self.app.open_photo_file("binary"))
+        self.assertIsNone(self.cfg.file_view)
 
 
 if __name__ == "__main__":

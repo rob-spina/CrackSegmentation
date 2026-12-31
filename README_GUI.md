@@ -32,6 +32,14 @@ packaging/
 
 **149 test in totale**, tutti verdi.
 
+## Novità 2.11.0: aprire un file della foto nella canvas
+
+Nel pannello **Info** (J), accanto a **⇄ Path**, il pulsante **▶ Open** mostra quel file (originale, binario, segmentato,
+uncertain, ignore) al posto della foto annotata; una barra sopra la canvas dice quale file è. È solo una vista: gli strumenti
+non reagiscono al mouse e le annotazioni non cambiano. Funzionano zoom (`+` / `-` / `0`), frecce, rotella e schermo intero, e
+la zona inquadrata resta la stessa, così si confronta lo stesso punto in ogni file. **✕ Back to the photo** o `Esc` torna alla
+foto (con un file aperto `Esc` non chiude il programma); ogni altro comando fa lo stesso e poi viene eseguito.
+
 ## Novità 2.10.0: percorso dei file nel pannello Info
 
 Nel pannello **Info** (J) i file della foto compaiono con il percorso relativo alla cartella dati

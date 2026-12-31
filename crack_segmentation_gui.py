@@ -24,7 +24,7 @@ from sam_accept import (SAM_ACCEPT_CODE, SAM_CANDIDATES_CODE, SAM_ACCEPT_ALL_COD
 from delete_image import DELETE_IMAGE_CODE
 from auto_ignore import AUTO_IGNORE_CODE
 from ignore_regions import HIDE_IGNORE_GRID_CODE
-from photo_files import PHOTO_FILE_KIND_BY_LABEL, PHOTO_FILE_MISSING
+from photo_files import PHOTO_FILE_KIND_BY_LABEL, PHOTO_FILE_LABEL_BY_KIND, PHOTO_FILE_MISSING
 from active_learning import ACTIVE_LEARNING_CODE
 from building_filter import (BUILDING_FILTER_CODE, BUILDING_FILTER_LABELLED, BUILDING_FILTER_TO_LABEL,
                              BUILDING_FILTER_ALL)
@@ -105,9 +105,10 @@ class EmbeddedCanvas:
         v_scroll = ttk.Scrollbar(self.container, orient="vertical", command=self.canvas.yview)
         self.canvas.configure(yscrollcommand=v_scroll.set)
 
-        self.canvas.grid(row=0, column=0, sticky="nsew")
-        v_scroll.grid(row=0, column=1, sticky="ns")
-        self.container.grid_rowconfigure(0, weight=1)
+        # v2.11.0: row 0 holds the bar of [Open] (a file on the canvas), empty the rest of the time.
+        self.canvas.grid(row=1, column=0, sticky="nsew")
+        v_scroll.grid(row=1, column=1, sticky="ns")
+        self.container.grid_rowconfigure(1, weight=1)
         self.container.grid_columnconfigure(0, weight=1)
 
     def _bind_canvas_events(self):
@@ -127,12 +128,29 @@ class EmbeddedCanvas:
     def __init__(self, master, app):
         self.app = app
         self._build_canvas_and_scrollbar(master)
+        self._build_file_bar()
 
         self._image_id = None
         self._current_photo = None  # keeps a live reference -- Tk drops the image otherwise
         self._content_offset = (0, 0)
 
         self._bind_canvas_events()
+
+    def show_file_bar(self, text):
+        """v2.11.0: the bar above the canvas with the file on it and the way back; text=None removes it."""
+        if text is None:
+            self.file_bar.grid_remove()
+            return
+        self.file_bar_label.configure(text=text)
+        self.file_bar.grid(row=0, column=0, columnspan=2, sticky="ew")
+
+    def _build_file_bar(self):
+        self.file_bar = tk.Frame(self.container, bg="#0f3460")
+        tk.Button(self.file_bar, text="\u2715 Back to the photo", command=self.app.close_file_view, cursor="hand2",
+                  takefocus=0).pack(side="right", padx=10, pady=4)
+        self.file_bar_label = tk.Label(self.file_bar, text="", bg="#0f3460", fg="white", anchor="w",
+                                       font=("TkDefaultFont", 11, "bold"))
+        self.file_bar_label.pack(side="left", padx=12, pady=4)
 
     MIN_LAID_OUT_WIDTH = 200   # below this the canvas is not laid out yet: no scaling
     MAX_DISPLAY_SCALE = 2.0    # v1.2.0: upper bound when the photo grows into the space of hidden sidebars
@@ -686,6 +704,7 @@ class InfoPanel:
         self.field_labels = {}
         self.copy_buttons = {}
         self.path_buttons = {}
+        self.open_buttons = {}
         self.absolute_paths = set()   # v2.10.0: kinds of file shown with their absolute path
         self._wrap = 420
         tk.Label(self.frame, text="Crack reliability  (% reliability, c confidence, v views confirmed / checked)",
@@ -731,6 +750,7 @@ class InfoPanel:
         self.field_labels = {}
         self.copy_buttons = {}
         self.path_buttons = {}
+        self.open_buttons = {}
         for row, (name, value) in enumerate(fields):
             kind = PHOTO_FILE_KIND_BY_LABEL.get(name) if value != PHOTO_FILE_MISSING else None
             if kind in self.absolute_paths:
@@ -745,8 +765,9 @@ class InfoPanel:
                 self._copy_button(row, name)
             if kind:
                 self._path_button(row, name, kind)
+                self._open_button(row, name, kind)
 
-    BUTTONS_WIDTH = 330   # room kept for the names and the buttons: a longer path goes on two or more lines
+    BUTTONS_WIDTH = 400   # room kept for the names and the buttons: a longer path goes on two or more lines
 
     def _wrap_values(self, width):
         """v2.10.0: long paths wrap, so the buttons next to them never leave the window."""
@@ -762,6 +783,13 @@ class InfoPanel:
                         command=lambda: self.toggle_path(name, kind))
         btn.grid(row=row, column=3, sticky="w", padx=(6, 0), pady=2)
         self.path_buttons[name] = btn
+
+    def _open_button(self, row, name, kind):
+        """v2.11.0 [Open]: the file on the canvas, in place of the photo (file_view.py)."""
+        btn = tk.Button(self.fields_box, text="\u25B6 Open", cursor="hand2", takefocus=0, font=("TkDefaultFont", 9),
+                        command=lambda: self.app.open_photo_file(kind) or self.refresh(force=True))
+        btn.grid(row=row, column=4, sticky="w", padx=(6, 0), pady=2)
+        self.open_buttons[name] = btn
 
     def toggle_path(self, name, kind):
         """Absolute path of that file; again = relative path. The square copies the one on screen."""
@@ -3152,6 +3180,7 @@ class GuiCrackSegmentation(CrackSegmentation):
 
     def _on_window_close(self):
         # Closing the window is equivalent to pressing ESC, not a silent kill.
+        self.close_file_view()   # v2.11.0: there Esc only goes back to the photo
         self._pending_keys.append(27)
 
     def _send(self, key_code):
@@ -3826,6 +3855,20 @@ class GuiCrackSegmentation(CrackSegmentation):
         self._info_panel.show()
         self._info_panel_visible = True
         print(" [INFO] Photo info shown (Info again or Close brings the photo back).")
+
+    def _file_view_changed(self):
+        """v2.11.0: the Info panel gives its place to the canvas; the bar above it names the file."""
+        view = self.cfg.file_view
+        if view is None:
+            self._canvas.show_file_bar(None)
+            return
+        self._hide_info_panel()
+        self._canvas.show_file_bar(f"{PHOTO_FILE_LABEL_BY_KIND[view['kind']]} (view only): "
+                                   f"{os.path.basename(view['path'])}")
+        try:
+            self._canvas.canvas.focus_set()
+        except tk.TclError:
+            pass
 
     def _info_file_fields(self):
         """v2.9.0: (label, relative path) of the original, binary, segmented, uncertain and ignore files of the photo."""
