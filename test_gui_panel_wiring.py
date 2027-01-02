@@ -60,7 +60,7 @@ def _walk_menu(menu, acc):
     for kind, label, target in menu.items:
         if kind == "command":
             acc.append((label, target))
-        elif kind == "cascade":
+        elif kind == "cascade" and "Save as" not in label:   # v2.12.0: no key codes, see test_v290_photo_files.py
             _walk_menu(target, acc)
     return acc
 

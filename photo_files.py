@@ -3,8 +3,12 @@ v2.9.0 files of the photo on screen, mixed into CrackSegmentation (smart_segment
 the original photo ('Images') and what the last save wrote in 'Binary files' -- binary mask (-crack_mask.png), segmented
 overlay (-seg), uncertain mask (-crack_uncertain_mask.png) and ignore mask (-ignore_mask.png).
 v2.10.0: shown as a path relative to the data folder; [Path] on the panel switches a file to its absolute path and back.
+v2.12.0 [Save as] (File menu): a copy of one of these files in another folder, with the name chosen; the file itself stays.
 """
 import os
+import shutil
+
+from config import BINARY_DIR_NAME, IMAGES_DIR_NAME, JSON_DIR_NAME
 
 # (kind, label on the Info panel, ending of the file name; None = the photo itself), in on-screen order.
 PHOTO_FILES = (
@@ -45,6 +49,67 @@ class PhotoFilesMixin:
             return os.path.relpath(path, os.path.abspath(str(self.cfg.SCRIPT_DIR)))
         except ValueError:   # Windows: another drive
             return path
+
+    # --- v2.12.0 [Save as] ------------------------------------------------------------------
+
+    def _ask_save_as_path(self, label, path):
+        """Where to put the copy, or None to cancel. The GUI overrides this with the system's Save dialog."""
+        try:
+            return input(f"Copy of {os.path.basename(path)} ({label}) to [ENTER = cancel]: ").strip() or None
+        except EOFError:
+            return None
+
+    def _confirm_copy_of_last_save(self, label):
+        """The photo has unsaved changes: True = copy the file as last saved. The GUI overrides this."""
+        print(f" [SAVE AS] Unsaved changes: the {label.lower()} is copied as last saved.")
+        return True
+
+    def _notify_save_as(self, message):
+        print(f" [SAVE AS] {message}")
+
+    def _save_as_refusal(self, target):
+        """Why the copy cannot go to target, or None. A copy in a data folder would become one more photo or mask."""
+        folder = os.path.realpath(os.path.dirname(target))
+        if not os.path.isdir(folder):
+            return f"This folder does not exist: {os.path.dirname(target)}"
+        root = os.path.realpath(str(self.cfg.SCRIPT_DIR))
+        for name in (IMAGES_DIR_NAME, BINARY_DIR_NAME, JSON_DIR_NAME):
+            data = os.path.join(root, name)
+            if folder == data or (os.path.isdir(data) and os.path.samefile(folder, data)):
+                return f"'{name}' holds the files of the program: choose another folder for the copy."
+        return None
+
+    def save_photo_file_as(self, kind):
+        """Copies one file of the photo where the operator says. Returns the path of the copy, or None."""
+        label = PHOTO_FILE_LABEL_BY_KIND[kind]
+        source = None if self.cfg.queue_idle else self.photo_file_path(kind)
+        if source is None:
+            self._notify_save_as("No photo on screen." if self.cfg.queue_idle
+                                 else f"{label}: this photo has none (not saved yet, or nothing of this kind).")
+            return None
+        if kind != "original" and self.has_unsaved_changes() and not self._confirm_copy_of_last_save(label):
+            return None
+        target = self._ask_save_as_path(label, source)
+        if not target:
+            return None
+        ext = os.path.splitext(source)[1]
+        target = os.path.abspath(os.path.expanduser(target))
+        if os.path.splitext(target)[1].lower() != ext.lower():
+            target += ext   # a plain copy keeps its format
+            if os.path.exists(target):   # the dialog asked about overwriting another name
+                self._notify_save_as(f"{os.path.basename(target)} is already in that folder: choose another name.")
+                return None
+        why = self._save_as_refusal(target)
+        if why is None:
+            try:
+                shutil.copy2(source, target)
+            except OSError as e:
+                why = f"The copy could not be written: {e}"
+        if why is not None:
+            self._notify_save_as(why)
+            return None
+        print(f" [SAVE AS] {label} copied to: {target}")
+        return target
 
     def photo_files(self):
         """[(kind, label, path)] for the Info panel: path is None for a binary / segmented file not saved yet; the
